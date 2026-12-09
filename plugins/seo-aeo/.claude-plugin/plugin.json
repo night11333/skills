@@ -1,0 +1,13 @@
+{
+  "name": "seo-aeo",
+  "version": "0.2.0",
+  "description": "홈페이지 SEO·AEO 점검과 구글 서치콘솔·빙 웹마스터 도구 등록(소유확인·사이트맵 제출)을 Claude Code가 작업용 브라우저(Playwright)에서 함께 진행하고, 네이버 서치어드바이저는 단계별로 안내합니다. 로그인은 사용자가 직접 합니다.",
+  "author": {
+    "name": "night11333",
+    "url": "https://github.com/night11333"
+  },
+  "homepage": "https://github.com/night11333/skills/tree/main/plugins/seo-aeo",
+  "repository": "https://github.com/night11333/skills",
+  "license": "MIT",
+  "keywords": ["seo", "aeo", "google-search-console", "naver-search-advisor", "bing-webmaster-tools", "sitemap", "structured-data", "playwright", "korean"]
+}

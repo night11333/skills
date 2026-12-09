@@ -1,0 +1,49 @@
+# night11333 스킬 모음
+
+직접 만든 배포용 Claude Code 스킬(플러그인) 모음입니다. 필요한 스킬만 골라 설치해 쓰세요.
+
+## 설치
+
+Claude Code 채팅창에 아래처럼 붙여 넣으면 Claude가 설치해 줍니다. 명령 실행 허락 창이 뜨면 허락하세요. (예: seo-aeo 스킬)
+
+```
+이 플러그인을 설치해 줘: claude plugin marketplace add night11333/skills 그다음 claude plugin install seo-aeo@night11333-skills
+```
+
+터미널(PowerShell 등)에서 직접 입력해도 됩니다.
+
+```
+claude plugin marketplace add night11333/skills
+claude plugin install seo-aeo@night11333-skills
+```
+
+- 첫 줄(목록 등록)은 처음 한 번만 하면 됩니다. 다른 스킬은 `claude plugin install <스킬 이름>@night11333-skills`로 설치합니다.
+- 설치한 뒤에는 **새 대화를 열어야** 스킬이 보입니다.
+
+## 스킬 목록
+
+| 스킬 | 하는 일 | 실행 |
+|---|---|---|
+| [seo-aeo](plugins/seo-aeo/README.md) | 홈페이지 SEO·AEO 점검과 최적화 파일 만들기, 구글 서치콘솔·빙 웹마스터 도구 등록, 네이버 서치어드바이저 단계별 안내 | `/seo-aeo:setup 홈페이지주소` |
+
+## 업데이트·삭제
+
+```
+claude plugin marketplace update night11333-skills
+claude plugin update <스킬 이름>@night11333-skills
+claude plugin uninstall <스킬 이름>@night11333-skills
+```
+
+첫 줄은 목록을 새로 고칩니다. 새 스킬이 추가됐을 때도 먼저 실행하세요. 업데이트한 뒤에는 새 대화를 열어 주세요.
+
+## 새 스킬 추가하기 (관리용)
+
+1. `plugins/<스킬 이름>/` 폴더를 만들고 `.claude-plugin/plugin.json`(이름·버전·설명·`"license": "MIT"`), `skills/<스킬>/SKILL.md`, `LICENSE`(최상위 LICENSE 복사)를 넣는다.
+2. `.claude-plugin/marketplace.json`의 `plugins` 목록에 한 항목을 추가한다 (`name`, `source`: `./plugins/<스킬 이름>`, `description`).
+3. 검사한다: `claude plugin validate . --strict`, `claude plugin validate ./plugins/<스킬 이름> --strict`
+4. 스킬을 고칠 때마다 그 스킬의 `plugin.json`에서 `version`을 올린다. 버전이 그대로면 이미 설치한 사람에게 바뀐 내용이 전달되지 않는다.
+5. 이 저장소는 공개 저장소다. 고객 정보·사무소 내부 자료·비밀번호처럼 공개하면 안 되는 내용이 든 스킬은 넣지 않는다.
+
+## 라이선스
+
+[MIT](LICENSE). 누구나 자유롭게 쓰고 고치고 나눠 줄 수 있으며, 저작권 표시와 라이선스 문구를 함께 남기면 됩니다.

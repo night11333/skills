@@ -1,0 +1,18 @@
+{
+  "name": "night11333-skills",
+  "owner": {
+    "name": "night11333"
+  },
+  "metadata": {
+    "description": "night11333이 만든 배포용 Claude Code 스킬 모음"
+  },
+  "plugins": [
+    {
+      "name": "seo-aeo",
+      "source": "./plugins/seo-aeo",
+      "description": "홈페이지 SEO·AEO 점검과 구글 서치콘솔·빙 웹마스터 도구 등록을 Claude Code가 작업용 브라우저(Playwright)에서 함께 진행하고, 네이버 서치어드바이저는 단계별로 안내합니다.",
+      "category": "productivity",
+      "keywords": ["seo", "aeo", "search-console", "naver", "bing", "playwright", "korean"]
+    }
+  ]
+}
