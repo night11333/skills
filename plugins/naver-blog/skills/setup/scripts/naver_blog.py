@@ -8,6 +8,8 @@
   python naver_blog.py setup-check                 파이썬·플레이라이트·크롬·설정 파일 확인 (아무것도 바꾸지 않음)
   python naver_blog.py open                        네이버 전용 크롬을 띄운다 (로그인은 사람이 직접)
   python naver_blog.py check                       크롬 연결과 네이버 로그인 확인 (아무것도 바꾸지 않음)
+  python naver_blog.py fetch-key <개인 키 파일> <개인 키 변수> <적을 파일> [프로젝트 이름]
+                                                   개인 API 키로 프로젝트의 비밀 키를 받아 적을 파일에 SUPABASE_SECRET_KEY 로 적음 (값은 표시 안 함)
   python naver_blog.py schema                      수파베이스의 표와 칸 이름 보기 (설정을 맞출 때)
   python naver_blog.py sample                      설정한 표의 글 한 줄을 칸별로 보기 (설정을 맞출 때)
   python naver_blog.py list                        공개됐고 네이버에 아직 안 올린 글 보기
@@ -159,11 +161,24 @@ def read_env(path):
     return out
 
 
+def env_files(cfg):
+    """설정의 env_file 은 파일 하나나 여러 개(목록)다. 뒤의 파일이 앞의 값을 덮는다 (Next.js 처럼 .env 다음 .env.local)."""
+    files = cfg.get("env_file") or []
+    return [files] if isinstance(files, str) else list(files)
+
+
+def read_envs(cfg):
+    env = {}
+    for path in env_files(cfg):
+        if not os.path.exists(path):
+            raise Stop(f".env 파일이 없습니다: {path}")
+        env.update(read_env(path))
+    return env
+
+
 def supabase(cfg):
     """(주소, 키). 키 값은 교육생 홈페이지 폴더의 .env 에서 읽기만 하고 출력하지 않는다."""
-    if not os.path.exists(cfg["env_file"]):
-        raise Stop(f".env 파일이 없습니다: {cfg['env_file']}")
-    env = read_env(cfg["env_file"])
+    env = read_envs(cfg)
     names = cfg.get("env") or {}
     url_name, key_name = names.get("url"), names.get("key")
     if not url_name or not env.get(url_name):
@@ -171,6 +186,59 @@ def supabase(cfg):
     if not key_name or not env.get(key_name):
         raise Stop(f".env 에 수파베이스 비밀 키({key_name or '이름 미정'})가 없습니다")
     return env[url_name].rstrip("/"), env[key_name]
+
+
+MANAGEMENT_API = os.environ.get("NAVER_BLOG_SUPABASE_API") or "https://api.supabase.com"
+
+
+def project_ref(project_url):
+    """https://<ref>.supabase.co 에서 <ref> 를 꺼낸다. 다른 모양이면 빈 글자."""
+    host = urllib.parse.urlparse(project_url).hostname or ""
+    m = re.match(r"^([a-z0-9]{10,40})\.supabase\.(co|in)$", host)
+    return m.group(1) if m else ""
+
+
+def management_get(token, path):
+    req = urllib.request.Request(MANAGEMENT_API.rstrip("/") + path,
+                                 headers={"Authorization": "Bearer " + token, "Accept": "application/json", "User-Agent": "naver-blog-skill"})
+    return http_json(req)
+
+
+def cmd_fetch_key(token_file, token_var, target, project_name="homepage"):
+    """개인 API 키(Access Token)로 수파베이스 관리 API 에서 프로젝트의 비밀 키를 받아 target 파일 끝에
+    SUPABASE_SECRET_KEY=… 한 줄로 적는다. 키 값은 화면에 내지 않는다. 이미 그 이름이 있으면 건드리지 않는다."""
+    if not os.path.exists(token_file):
+        raise Stop(f"개인 키가 든 파일이 없습니다: {token_file}")
+    token = read_env(token_file).get(token_var)
+    if not token:
+        raise Stop(f"{token_file} 에 {token_var} 가 없습니다")
+    if os.path.exists(target) and "SUPABASE_SECRET_KEY" in read_env(target):
+        print(f"{target} 에 SUPABASE_SECRET_KEY 가 이미 있습니다. 그대로 둡니다")
+        return 0
+    cfg = partial_config()
+    url = read_envs(cfg).get((cfg.get("env") or {}).get("url") or "", "")
+    ref = project_ref(url)
+    if not ref:                                   # 주소에서 못 꺼내면 프로젝트 목록에서 이름으로 찾는다
+        projects = [p for p in management_get(token, "/v1/projects") if p.get("name") == project_name]
+        if len(projects) != 1:
+            raise Stop(f"수파베이스 프로젝트 '{project_name}' 이(가) 정확히 하나가 아닙니다 ({len(projects)}개)")
+        ref = projects[0].get("id") or projects[0].get("ref")
+    keys = management_get(token, f"/v1/projects/{ref}/api-keys?reveal=true")
+    secret = [k for k in keys if k.get("type") == "secret" and str(k.get("api_key") or "").startswith("sb_secret_")]
+    legacy = [k for k in keys if k.get("name") == "service_role" and k.get("api_key")]
+    chosen = (secret or legacy or [None])[0]
+    if not chosen or "·" in chosen["api_key"] or "*" in chosen["api_key"]:
+        raise Stop("관리 API 에서 비밀 키를 받지 못했습니다 (개인 키의 권한이나 프로젝트를 확인해 주세요)")
+    tail = ""
+    if os.path.exists(target):
+        with open(target, "rb") as fh:
+            data = fh.read()
+        tail = "" if not data or data.endswith(b"\n") else "\n"
+    with open(target, "a", encoding="utf-8") as fh:
+        fh.write(f"{tail}SUPABASE_SECRET_KEY={chosen['api_key']}\n")
+    kind = "새 비밀 키(sb_secret_)" if secret else "예전 service_role 키"
+    print(f"{target} 에 SUPABASE_SECRET_KEY 를 적었습니다 ({kind}, 프로젝트 {ref}). 값은 표시하지 않습니다")
+    return 0
 
 
 def headers(cfg, key, write=False):
@@ -1279,6 +1347,8 @@ def main(argv):
             save_state(state)
             log("멈춤을 풀었습니다")
             return 0
+        if command == "fetch-key" and len(args) in (4, 5):
+            return cmd_fetch_key(*args[1:])
         if command in ("schema", "sample"):
             cfg = partial_config()
             return cmd_schema(cfg) if command == "schema" else cmd_sample(cfg)

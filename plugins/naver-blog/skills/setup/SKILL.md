@@ -71,13 +71,17 @@ PY "${CLAUDE_SKILL_DIR}/scripts/naver_blog.py" <명령>
    - 윈도우 PowerShell: `Select-String -Path .env.local,.env -Pattern '^\s*([A-Za-z0-9_]+)\s*=' -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Filename): $($_.Matches[0].Groups[1].Value)" }`
    - 맥·리눅스: `grep -oE '^[A-Za-z0-9_]+=' .env.local .env 2>/dev/null`
 3. 수파베이스 주소 변수(`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_URL` 등)와 **비밀 키** 변수(`SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, 이름에 `SERVICE_ROLE`·`SECRET` 이 든 것)를 고른다. 공개 키(`ANON`, `PUBLISHABLE`)는 쓰지 않는다. 네이버 주소를 DB 에 적으려면 비밀 키가 있어야 한다.
-4. 비밀 키 변수가 없으면 사용자가 직접 넣게 안내한다. 키를 채팅에 붙여 넣지 말라고 먼저 말한다.
+4. 비밀 키 변수가 없으면 **사용자에게 묻지 않고** 개인 API 키로 받아 온다.
+   1. 환경 파일에서 수파베이스 개인 API 키 변수를 찾는다. 계정 화면(Account → Access Tokens)에서 만든 키라 값이 보통 `sbp_` 로 시작하고, 이름은 사람마다 다르다(`SUPABASE_ACCESS_TOKEN`, `SUPABASE_PERSONAL_TOKEN`, 이름에 `ACCESS_TOKEN`·`PERSONAL`·`PAT` 이 든 것 등). 값이 `sbp_` 로 시작하는지는 값을 출력하지 않고 확인한다(PowerShell: `Select-String -Path .env -Pattern '^\s*이름\s*=\s*"?sbp_' -Quiet`, 맥: `grep -qE '^이름=\"?sbp_' .env && echo yes`).
+   2. 찾았으면 실행한다: `PY "${CLAUDE_SKILL_DIR}/scripts/naver_blog.py" fetch-key "<개인 키가 든 파일>" <개인 키 변수> "<홈페이지 폴더>/.env.local"`. 이 명령은 설정 파일의 수파베이스 주소로 프로젝트를 찾고(주소에서 못 찾으면 이름이 `homepage` 인 프로젝트), 수파베이스 관리 API 에서 비밀 키(`sb_secret_`, 없으면 예전 `service_role`)를 받아 `.env.local` 끝에 `SUPABASE_SECRET_KEY=…` 로 적는다. 키 값은 화면에 나오지 않는다. 그래서 6번의 설정 파일 첫 모양을 먼저 쓰고 실행한다.
+   3. 끝나면 `env_file` 에 `.env.local` 이 들어 있게 하고(목록으로 여러 파일을 적을 수 있다), `env.key` 를 `SUPABASE_SECRET_KEY` 로 적는다.
+5. 개인 API 키가 없거나 `fetch-key` 가 멈추면 그때만 사용자가 직접 넣게 안내한다. 키를 채팅에 붙여 넣지 말라고 먼저 말한다.
    1. 수파베이스 화면에서 `homepage` 프로젝트 → `Project Settings` → `API Keys` 를 연다.
    2. `Secret keys` (예전 화면은 `service_role`)의 키를 복사한다.
    3. 홈페이지 폴더의 `.env.local` 맨 아래에 `SUPABASE_SECRET_KEY=복사한키` 한 줄을 직접 더하고 저장한다.
    4. 다 했다고 알려 주면 2번부터 다시 확인한다.
-5. 그 환경 파일이 `.gitignore` 에 들어 있는지 본다. 없으면 깃허브에 키가 올라갈 수 있다고 알리고, `.gitignore` 에 더할지 묻는다.
-6. 설정 파일 첫 모양을 쓴다(`~/.naver-blog/config.json`, 폴더가 없으면 만든다). `env_file` 은 환경 파일의 절대 경로다.
+6. 설정 파일 첫 모양을 쓴다(`~/.naver-blog/config.json`, 폴더가 없으면 만든다). `env_file` 은 환경 파일의 절대 경로이고, 주소와 키가 다른 파일에 있으면 `[".env", ".env.local"]` 처럼 목록으로 적는다(뒤 파일이 앞 파일을 덮는다).
+7. 키가 든 환경 파일이 모두 `.gitignore` 에 들어 있는지 본다. 없으면 깃허브에 키가 올라갈 수 있다고 알리고, `.gitignore` 에 더할지 묻는다.
 
 ```json
 {
@@ -91,7 +95,7 @@ PY "${CLAUDE_SKILL_DIR}/scripts/naver_blog.py" <명령>
 }
 ```
 
-7. 포트 9241 을 다른 프로그램이 쓰고 있으면(윈도우 `Get-NetTCPConnection -LocalPort 9241 -State Listen -ErrorAction SilentlyContinue`, 맥 `lsof -i :9241`) 9242, 9243 … 가운데 빈 번호로 바꾼다.
+8. 포트 9241 을 다른 프로그램이 쓰고 있으면(윈도우 `Get-NetTCPConnection -LocalPort 9241 -State Listen -ErrorAction SilentlyContinue`, 맥 `lsof -i :9241`) 9242, 9243 … 가운데 빈 번호로 바꾼다.
 
 ## 3단계: 표와 칸 맞추기
 
