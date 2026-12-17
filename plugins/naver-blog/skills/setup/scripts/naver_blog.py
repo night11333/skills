@@ -592,6 +592,8 @@ def download_image(cfg, src, folder, label):
     """그림을 임시 폴더에 내려받는다 (네이버에 파일로 올리려고). 네이버는 파일 이름을 그림 설명으로 쓰므로 글 제목으로 이름을 짓는다."""
     url, private = storage_url(cfg, src)
     head = {"User-Agent": "Mozilla/5.0"}
+    if not private and url.startswith(supabase(cfg)[0] + "/storage/v1/"):   # 표지처럼 이미 주소로 바뀐 저장소 그림도 키를 붙여 받는다
+        private = True
     if private:
         _, key = supabase(cfg)
         head["apikey"] = key
@@ -817,7 +819,8 @@ def fill(ctx, page, frame, post, cfg):
             else:
                 paste_html(page, frame, step["html"])
         if tag_line:
-            to_end(frame, page)
+            # 글 끝 문단에 바로 붙여 넣으면 그 문단에 이어 붙는다. 새 줄 둘을 넣어 빈 줄 하나를 두고 따로 붙인다 (2026-12-17 시험에서 확인)
+            blank_lines(frame, page, 2)
             paste_html(page, frame, f'<p style="text-align:left;font-size:19px;line-height:2.1;">{htmllib.escape(tag_line)}</p>')
         if cfg["place"]:
             add_place(page, frame, cfg["place"])
@@ -869,6 +872,11 @@ def verify(frame, want):
     return problems, seen
 
 
+def board_name(text):
+    """게시판 목록 줄의 글씨에서 이름만 꺼낸다. 하위 게시판은 '하위 카테고리\\n이름' 으로 읽히고, 띄어쓰기가 \\xa0 일 때가 있다 (2026-12-17 확인)."""
+    return (text or "").replace("\xa0", " ").strip().split("\n")[-1].strip()
+
+
 def squeeze(name):
     return "".join(ch for ch in (name or "") if ch.isalnum()).lower()
 
@@ -918,7 +926,7 @@ def set_category(frame, post, cfg):
     button = frame.locator("button[class*='selectbox_button__']")
     if button.count() != 1:
         raise Stop("게시판 고르는 버튼이 정확히 하나가 아닙니다")
-    default = button.inner_text().strip()
+    default = board_name(button.inner_text())
     labels = frame.locator("[class*='option_list_layer__'] li label")
     for _ in range(3):
         if button.get_attribute("aria-expanded") != "true":
@@ -926,11 +934,11 @@ def set_category(frame, post, cfg):
         rest()
         if labels.count() and labels.first.is_visible():
             break
-    boards = [labels.nth(i).inner_text().strip() for i in range(labels.count()) if labels.nth(i).is_visible()]
+    boards = [board_name(labels.nth(i).inner_text()) for i in range(labels.count()) if labels.nth(i).is_visible()]
     if not boards or default not in boards:
         raise Stop(f"게시판 목록을 읽지 못했습니다 (보이는 줄 {boards}, 기본 {default!r})")
     target, why = choose_category(post["category_name"], boards, default, cfg.get("category_map") or {})
-    rows = [i for i in range(labels.count()) if labels.nth(i).is_visible() and labels.nth(i).inner_text().strip() == target]
+    rows = [i for i in range(labels.count()) if labels.nth(i).is_visible() and board_name(labels.nth(i).inner_text()) == target]
     if len(rows) != 1:
         raise Stop(f"게시판 '{target}' 줄이 정확히 하나가 아닙니다 ({len(rows)}개)")
     labels.nth(rows[0]).click()
@@ -938,7 +946,7 @@ def set_category(frame, post, cfg):
     if button.get_attribute("aria-expanded") == "true":
         button.click()
         rest()
-    shown = button.inner_text().strip()
+    shown = board_name(button.inner_text())
     if shown != target:
         raise Stop(f"게시판을 '{target}'(으)로 골랐는데 화면에는 '{shown}'(으)로 나옵니다")
     log(f"[{post['id']}] 게시판: {target} ({why}. 홈페이지 분류 '{post['category_name']}', 네이버 게시판 {boards})")
