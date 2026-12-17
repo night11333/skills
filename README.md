@@ -25,6 +25,7 @@ claude plugin install seo-aeo@night11333-skills
 | 스킬 | 하는 일 | 실행 |
 |---|---|---|
 | [seo-aeo](plugins/seo-aeo/README.md) | 홈페이지 SEO·AEO 점검과 최적화 파일 만들기, 구글 서치콘솔·빙 웹마스터 도구 등록, 네이버 서치어드바이저 단계별 안내 | `/seo-aeo:setup 홈페이지주소` |
+| [naver-blog](plugins/naver-blog/README.md) | 홈페이지(Next.js + 수파베이스)에 공개한 블로그 글을 네이버 블로그에 올리기. 원문과 비교해 같을 때만 발행 | `/naver-blog:setup 홈페이지주소` |
 
 ## 업데이트·삭제
 

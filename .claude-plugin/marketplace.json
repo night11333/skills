@@ -13,6 +13,13 @@
       "description": "홈페이지 SEO·AEO 점검과 구글 서치콘솔·빙 웹마스터 도구 등록을 Claude Code가 작업용 브라우저(Playwright)에서 함께 진행하고, 네이버 서치어드바이저는 단계별로 안내합니다.",
       "category": "productivity",
       "keywords": ["seo", "aeo", "search-console", "naver", "bing", "playwright", "korean"]
+    },
+    {
+      "name": "naver-blog",
+      "source": "./plugins/naver-blog",
+      "description": "내 홈페이지(Next.js + 수파베이스)에 공개한 블로그 글을 네이버 블로그에 올립니다. 원문과 비교해 같을 때만 발행하고, 로그인은 사용자가 직접 합니다.",
+      "category": "productivity",
+      "keywords": ["naver", "naver-blog", "supabase", "playwright", "blog", "korean"]
     }
   ]
 }
