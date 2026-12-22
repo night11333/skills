@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { leaveBalance } from './leave'
 import { DEFAULT_SETTINGS, mergeSettings } from './settings'
+import { staffingGaps } from './schedule'
 import { leaveShortage, shortText, staffingNeed, type StaffPerson } from './staffing'
 
 // 2026-12-28은 월요일, 2026-12-26은 토요일이다.
@@ -70,5 +71,18 @@ describe('연차 자동 계산 끄기(manual)', () => {
   it('지난해의 조정은 세지 않는다', () => {
     const b = leaveBalance(emp, '2026-12-28', 'hire', uses, [{ kind: '연차 조정', grant_date: '2025-06-01', days: 15 }], { manual: true })
     expect(b.remaining).toBe(-2)
+  })
+})
+
+describe('근무표의 모자라는 날', () => {
+  // 2027-01-01(금, 신정)과 01-02(토). 데스크 필수 인원은 금 2명, 토 1명
+  const staffing = { 데스크: [2, 2, 2, 2, 2, 1, 0] }
+  const off = (date: string) => ({ date, work: null, fullLeave: false }) as never
+  const people = [{ dept: '데스크', plans: [off('2027-01-01'), off('2027-01-02')] }]
+  it('쉬는 사람만 있으면 두 날 모두 모자란다', () => {
+    expect(staffingGaps(people, ['2027-01-01', '2027-01-02'], staffing).map((g) => g.date)).toEqual(['2027-01-01', '2027-01-02'])
+  })
+  it('공휴일(신정)은 병원이 쉬는 날이라 세지 않는다', () => {
+    expect(staffingGaps(people, ['2027-01-01', '2027-01-02'], staffing, (d) => d === '2027-01-01').map((g) => g.date)).toEqual(['2027-01-02'])
   })
 })

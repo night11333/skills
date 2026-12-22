@@ -138,12 +138,13 @@ export function staffingNeed(staffing: Settings['staffing'], dept: string, date:
 
 /**
  * 최소 인원보다 적은 날. 부서마다 그날 근무하는 사람을 세고, 하루 휴가를 승인받은 사람은 뺀다(반차는 근무로 센다).
- * plans는 직원과 날짜마다 planDay가 돌려준 근무 계획이다.
+ * plans는 직원과 날짜마다 planDay가 돌려준 근무 계획이다. closed가 참인 날(공휴일·병원 휴진일)은 세지 않는다.
  */
-export function staffingGaps(people: { dept: string | null; plans: DayPlan[] }[], dates: string[], staffing: Settings['staffing']): StaffingGap[] {
+export function staffingGaps(people: { dept: string | null; plans: DayPlan[] }[], dates: string[], staffing: Settings['staffing'], closed?: (date: string) => boolean): StaffingGap[] {
   const out: StaffingGap[] = []
   const depts = Object.keys(staffing)
   for (const date of dates) {
+    if (closed?.(date)) continue
     for (const dept of depts) {
       const need = staffingNeed(staffing, dept, date)
       if (need <= 0) continue

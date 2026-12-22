@@ -32,7 +32,7 @@
     {
       "path": "src/domain/attendanceSkill.test.ts",
       "kind": "new",
-      "next": "f739b209b93d6ee2"
+      "next": "c66b8bc9d7e27ee9"
     },
     {
       "path": "src/domain/dataImport.ts",
@@ -63,7 +63,7 @@
     {
       "path": "src/domain/schedule.ts",
       "kind": "new",
-      "next": "30d21ba693716862"
+      "next": "28d8e656e8205e82"
     },
     {
       "path": "src/domain/settings.ts",
@@ -177,7 +177,7 @@
     {
       "path": "src/features/schedule/SchedulePage.tsx",
       "kind": "new",
-      "next": "946c93c4b92c5237"
+      "next": "0debe00c3ca4b667"
     },
     {
       "path": "src/features/settings/SettingsPage.tsx",

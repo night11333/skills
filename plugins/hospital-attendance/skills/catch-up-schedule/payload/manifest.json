@@ -18,8 +18,8 @@
     {
       "path": "src/features/schedule/SchedulePage.tsx",
       "kind": "change",
-      "base": "946c93c4b92c5237",
-      "next": "2cd2934af9a1ca14"
+      "base": "0debe00c3ca4b667",
+      "next": "54eb7bb4b88730d9"
     }
   ],
   "sql": [],

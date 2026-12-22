@@ -21,12 +21,12 @@
     {
       "path": "src/domain/review-sample.csv",
       "kind": "new",
-      "next": "dcf63e938f843388"
+      "next": "02cdfc0641a41758"
     },
     {
       "path": "src/domain/reviewExtract.test.ts",
       "kind": "new",
-      "next": "9033a9e707958f09"
+      "next": "86deb0d51eb68204"
     },
     {
       "path": "src/domain/reviewExtract.ts",

@@ -125,11 +125,14 @@ describe('뽑은 값 모아 보기(정답표)', () => {
 })
 
 describe('우리 병원에 맞게 고쳐도', () => {
-  it('시술을 더해도 견본 정답표는 그대로다', () => {
+  it('시술을 더하면 견본의 시술 모름 한 줄(리쥬란 맞으러 갔다는 후기)만 바뀌고 나머지는 그대로다', () => {
     const more = [...DEFAULT_TREATMENTS, { name: '리쥬란', aliases: ['스킨부스터', '연어 주사'] }, { name: '써마지', aliases: ['고주파'] }]
     const a = extractAll().map(({ x }) => [x.treatment, x.received, x.band])
     const b = extractAll(more).map(({ x }) => [x.treatment, x.received, x.band])
-    expect(b).toEqual(a)
+    const i = a.findIndex((r) => r[0] === null)
+    expect(a.filter((r) => r[0] === null)).toHaveLength(1)
+    expect(b[i][0]).toBe('리쥬란')
+    expect(b.filter((_, k) => k !== i)).toEqual(a.filter((_, k) => k !== i))
   })
   it('목록에 없는 시술 칸 값은 모름이 되고, 모아 보기의 후보 목록에 오른다. 목록에 더하면 그 시술로 센다', () => {
     const r = { treatment: '리쥬란', treated_on: null, written_on: TODAY, content: '연어 주사 맞았어요. 좋아요.', rating: 5, sentiment: '칭찬' as const }

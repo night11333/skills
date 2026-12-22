@@ -99,11 +99,14 @@ export default function SchedulePage() {
 
   // 최소 인원은 부서를 골라 보고 있어도 모든 직원으로 센다.
   const gaps = useMemo(() => {
-    if (!isManager || !settings.data) return []
+    const s = settings.data
+    if (!isManager || !s) return []
+    // 공휴일·병원 휴진일은 쉬는 날이라 모자라는 날로 세지 않는다
     return staffingGaps(
       rows.filter((r) => r.plans).map((r) => ({ dept: r.dept, plans: r.plans! })),
       days,
-      settings.data.staffing,
+      s.staffing,
+      (d) => holidayName(d, s) !== null,
     )
   }, [isManager, rows, days, settings.data])
   const gapsOf = (d: string) => gaps.filter((g) => g.date === d && (!dept || g.dept === dept))
