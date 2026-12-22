@@ -1,0 +1,121 @@
+{
+  "_": "후기 분류 규칙(낱말 규칙)의 견본. src/domain/reviews.test.ts가 이 파일로 같은 답을 내는지 본다. 낱말을 더하거나 바꾼 뒤에도 그대로 통과해야 한다.",
+  "classify": [
+    {
+      "content": "상담이 자세하고 직원분들이 친절했어요.",
+      "rating": 5,
+      "sentiment": "칭찬",
+      "topics": [
+        "친절",
+        "설명·상담"
+      ]
+    },
+    {
+      "content": "예약하고 갔는데도 40분을 기다렸어요. 설명도 짧아서 아쉬웠습니다.",
+      "rating": 2,
+      "sentiment": "불만",
+      "topics": [
+        "대기 시간",
+        "설명·상담",
+        "예약"
+      ]
+    },
+    {
+      "content": "불친절해서 별로였어요",
+      "rating": null,
+      "sentiment": "불만",
+      "topics": [
+        "친절"
+      ]
+    },
+    {
+      "content": "주차 가능한가요?",
+      "rating": null,
+      "sentiment": "문의·요청",
+      "topics": [
+        "시설"
+      ]
+    },
+    {
+      "content": "친절하긴 한데 너무 오래 기다렸고 실망했어요 최악",
+      "rating": 4,
+      "sentiment": "보통",
+      "topics": [
+        "대기 시간",
+        "친절"
+      ]
+    },
+    {
+      "content": "결과는 만족해요. 다만 주차가 불편했어요.",
+      "rating": 4,
+      "sentiment": "칭찬",
+      "topics": [
+        "시술 결과",
+        "시설"
+      ]
+    },
+    {
+      "content": "아파트 단지 안이라 찾기 쉬워요",
+      "rating": null,
+      "sentiment": "보통",
+      "topics": []
+    },
+    {
+      "content": "효과가 없어요. 가격만 비싸고 후회돼요.",
+      "rating": null,
+      "sentiment": "불만",
+      "topics": [
+        "가격",
+        "시술 결과"
+      ]
+    },
+    {
+      "content": "원장님이 꼼꼼하시고 시술 후 피부가 좋아졌어요 추천합니다",
+      "rating": 5,
+      "sentiment": "칭찬",
+      "topics": [
+        "시술 결과",
+        "설명·상담"
+      ]
+    },
+    {
+      "content": "그냥 그랬어요",
+      "rating": 3,
+      "sentiment": "보통",
+      "topics": []
+    },
+    {
+      "content": "너무 아팠어요. 마취를 더 해 주셨으면 좋겠어요",
+      "rating": 3,
+      "sentiment": "불만",
+      "topics": [
+        "통증"
+      ]
+    },
+    {
+      "content": "대기실이 깔끔하고 편안했어요",
+      "rating": null,
+      "sentiment": "칭찬",
+      "topics": [
+        "대기 시간",
+        "시설"
+      ]
+    },
+    {
+      "content": "전화 연결이 안 돼서 예약 변경을 못 했어요 짜증나요",
+      "rating": 1,
+      "sentiment": "불만",
+      "topics": [
+        "예약"
+      ]
+    },
+    {
+      "content": "써마지 받았는데 효과는 잘 모르겠어요",
+      "rating": 4,
+      "sentiment": "칭찬",
+      "topics": [
+        "시술 결과"
+      ]
+    }
+  ]
+}

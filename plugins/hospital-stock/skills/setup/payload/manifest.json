@@ -1,0 +1,174 @@
+{
+  "skill": "hospital-stock",
+  "requires": [],
+  "files": [
+    {
+      "path": "src/App.tsx",
+      "kind": "change",
+      "base": "07e3956d3b12df61",
+      "next": "41f9c3b292f97b69"
+    },
+    {
+      "path": "src/domain/attendanceImport.ts",
+      "kind": "new",
+      "next": "c24ea1fc42266c8a"
+    },
+    {
+      "path": "src/domain/settings.ts",
+      "kind": "change",
+      "base": "3944c8c7a0d74616",
+      "next": "0ae6d59274008074"
+    },
+    {
+      "path": "src/domain/stock.ts",
+      "kind": "new",
+      "next": "6c52f740e7673aeb"
+    },
+    {
+      "path": "src/domain/stockImport.ts",
+      "kind": "new",
+      "next": "bfbc8d39fbad6ce6"
+    },
+    {
+      "path": "src/domain/stockSkill.test.ts",
+      "kind": "new",
+      "next": "a83cf7b4d4539d95"
+    },
+    {
+      "path": "src/features/home/DashboardPage.tsx",
+      "kind": "change",
+      "base": "c8db788107b5a9ca",
+      "next": "84a3ca53266d60db"
+    },
+    {
+      "path": "src/features/settings/SettingsPage.tsx",
+      "kind": "change",
+      "base": "d9fbe63c16f72f97",
+      "next": "58f978a5f5d3ea83"
+    },
+    {
+      "path": "src/features/settings/StockTab.tsx",
+      "kind": "new",
+      "next": "381f492c80746201"
+    },
+    {
+      "path": "src/features/stock/CountPage.tsx",
+      "kind": "new",
+      "next": "548a828ef24c9c5e"
+    },
+    {
+      "path": "src/features/stock/ItemImportModal.tsx",
+      "kind": "new",
+      "next": "254f5f3e17ba8752"
+    },
+    {
+      "path": "src/features/stock/ItemsPage.tsx",
+      "kind": "new",
+      "next": "0e76ec0e29042585"
+    },
+    {
+      "path": "src/features/stock/MaterialsEditor.tsx",
+      "kind": "new",
+      "next": "ef944a17ea2a1ac8"
+    },
+    {
+      "path": "src/features/stock/MaterialsPage.tsx",
+      "kind": "new",
+      "next": "f3dd43d679d521c7"
+    },
+    {
+      "path": "src/features/stock/NeedStock.tsx",
+      "kind": "new",
+      "next": "9378cd53d920541e"
+    },
+    {
+      "path": "src/features/stock/ReorderPage.tsx",
+      "kind": "new",
+      "next": "3403726f40347d58"
+    },
+    {
+      "path": "src/features/stock/shared.tsx",
+      "kind": "new",
+      "next": "f29943acccfae434"
+    },
+    {
+      "path": "src/features/stock/StockPage.tsx",
+      "kind": "new",
+      "next": "46bac7bbbcfdfebf"
+    },
+    {
+      "path": "src/features/stock/StockSummaryCard.tsx",
+      "kind": "new",
+      "next": "cf3e38d494dffaca"
+    },
+    {
+      "path": "src/features/stock/StockTxPage.tsx",
+      "kind": "new",
+      "next": "3951c66c89f54c32"
+    },
+    {
+      "path": "src/features/stock/TableImportModal.tsx",
+      "kind": "new",
+      "next": "fb51de2d7ef6ddab"
+    },
+    {
+      "path": "src/layout/nav.test.ts",
+      "kind": "change",
+      "base": "0963c0db14311c28",
+      "next": "39ee3bc06bc2c86b"
+    },
+    {
+      "path": "src/layout/nav.ts",
+      "kind": "change",
+      "base": "b6aec41e4c418fb6",
+      "next": "9beb5eb8638f4ade"
+    },
+    {
+      "path": "src/lib/readTable.ts",
+      "kind": "new",
+      "next": "00b8bec7800118d1"
+    },
+    {
+      "path": "src/lib/stock.ts",
+      "kind": "new",
+      "next": "a9de35575a111087"
+    },
+    {
+      "path": "src/lib/stockTypes.ts",
+      "kind": "new",
+      "next": "c1d73c54191df09c"
+    },
+    {
+      "path": "supabase/migrations/stk_01_stock.sql",
+      "kind": "new",
+      "next": "69a09948a112da32"
+    },
+    {
+      "path": "supabase/migrations/stk_02_treatments.sql",
+      "kind": "new",
+      "next": "1cba269d5698a26b"
+    },
+    {
+      "path": "supabase/migrations/stk_03_items_import.sql",
+      "kind": "new",
+      "next": "1f8d05546d68bebe"
+    }
+  ],
+  "sql": [
+    {
+      "name": "stk_01_stock.sql",
+      "hash": "69a09948a112da32"
+    },
+    {
+      "name": "stk_02_treatments.sql",
+      "hash": "1cba269d5698a26b"
+    },
+    {
+      "name": "stk_03_items_import.sql",
+      "hash": "1f8d05546d68bebe"
+    }
+  ],
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "skill": "attendance-schedule",
+  "requires": [
+    "src/features/schedule/SchedulePage.tsx",
+    "src/domain/dataImport.ts"
+  ],
+  "files": [
+    {
+      "path": "src/domain/autoSchedule.test.ts",
+      "kind": "new",
+      "next": "7a03ec8663ef64e0"
+    },
+    {
+      "path": "src/domain/autoSchedule.ts",
+      "kind": "new",
+      "next": "781d1623e8331375"
+    },
+    {
+      "path": "src/features/schedule/SchedulePage.tsx",
+      "kind": "change",
+      "base": "946c93c4b92c5237",
+      "next": "2cd2934af9a1ca14"
+    }
+  ],
+  "sql": [],
+  "dependencies": {}
+}

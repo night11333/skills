@@ -1,0 +1,239 @@
+{
+  "skill": "hospital-base",
+  "requires": [],
+  "files": [
+    {
+      "path": ".env.example",
+      "kind": "new",
+      "next": "c9e01dd579e6eaa4"
+    },
+    {
+      "path": ".gitignore",
+      "kind": "new",
+      "next": "b803423d54b787fa"
+    },
+    {
+      "path": ".vercelignore",
+      "kind": "new",
+      "next": "94cc6031fe66c4d9"
+    },
+    {
+      "path": "index.html",
+      "kind": "new",
+      "next": "9d35e846c127e293"
+    },
+    {
+      "path": "package-lock.json",
+      "kind": "new",
+      "next": "c258aefec3fe3af2"
+    },
+    {
+      "path": "package.json",
+      "kind": "new",
+      "next": "1cf9db41183b6cb2"
+    },
+    {
+      "path": "public/favicon.svg",
+      "kind": "new",
+      "next": "e30703843df6fe66"
+    },
+    {
+      "path": "src/App.tsx",
+      "kind": "new",
+      "next": "07e3956d3b12df61"
+    },
+    {
+      "path": "src/components/ErrorBoundary.tsx",
+      "kind": "new",
+      "next": "276631d5b09984ef"
+    },
+    {
+      "path": "src/components/brand.tsx",
+      "kind": "new",
+      "next": "4e7ca75d6df0acfb"
+    },
+    {
+      "path": "src/components/ui.tsx",
+      "kind": "new",
+      "next": "75c088a9cde20fef"
+    },
+    {
+      "path": "src/domain/dates.ts",
+      "kind": "new",
+      "next": "69f675c5ce8cdf5c"
+    },
+    {
+      "path": "src/domain/holidays.ts",
+      "kind": "new",
+      "next": "369964e02b8d663e"
+    },
+    {
+      "path": "src/domain/loginId.ts",
+      "kind": "new",
+      "next": "2ba476f8fe342af5"
+    },
+    {
+      "path": "src/domain/password.ts",
+      "kind": "new",
+      "next": "213abdb873f38b5c"
+    },
+    {
+      "path": "src/domain/roles.ts",
+      "kind": "new",
+      "next": "173f764bbf3a0995"
+    },
+    {
+      "path": "src/domain/settings.ts",
+      "kind": "new",
+      "next": "3944c8c7a0d74616"
+    },
+    {
+      "path": "src/domain/stage01.test.ts",
+      "kind": "new",
+      "next": "631020c692b0476a"
+    },
+    {
+      "path": "src/domain/tenure.ts",
+      "kind": "new",
+      "next": "a0b0503f4f553c26"
+    },
+    {
+      "path": "src/features/auth/LoginPage.tsx",
+      "kind": "new",
+      "next": "40d52267a395f291"
+    },
+    {
+      "path": "src/features/employees/EmployeesPage.tsx",
+      "kind": "new",
+      "next": "e4940144754dd57e"
+    },
+    {
+      "path": "src/features/home/DashboardPage.tsx",
+      "kind": "new",
+      "next": "c8db788107b5a9ca"
+    },
+    {
+      "path": "src/features/home/MePage.tsx",
+      "kind": "new",
+      "next": "9247e91374d9d00f"
+    },
+    {
+      "path": "src/features/settings/PasswordPage.tsx",
+      "kind": "new",
+      "next": "cdd9030798609957"
+    },
+    {
+      "path": "src/features/settings/SettingsPage.tsx",
+      "kind": "new",
+      "next": "d9fbe63c16f72f97"
+    },
+    {
+      "path": "src/features/settings/UsersPage.tsx",
+      "kind": "new",
+      "next": "a2953772ecca0b6f"
+    },
+    {
+      "path": "src/index.css",
+      "kind": "new",
+      "next": "08039539aadda589"
+    },
+    {
+      "path": "src/layout/AppShell.tsx",
+      "kind": "new",
+      "next": "aafae8e2456b4ebb"
+    },
+    {
+      "path": "src/layout/nav.test.ts",
+      "kind": "new",
+      "next": "0963c0db14311c28"
+    },
+    {
+      "path": "src/layout/nav.ts",
+      "kind": "new",
+      "next": "b6aec41e4c418fb6"
+    },
+    {
+      "path": "src/lib/auth.tsx",
+      "kind": "new",
+      "next": "42915a932ca485a8"
+    },
+    {
+      "path": "src/lib/data.ts",
+      "kind": "new",
+      "next": "abfffc8450e907d5"
+    },
+    {
+      "path": "src/lib/format.ts",
+      "kind": "new",
+      "next": "c14397ab9992d0c3"
+    },
+    {
+      "path": "src/lib/supabase.ts",
+      "kind": "new",
+      "next": "f6462e3cd82459b0"
+    },
+    {
+      "path": "src/lib/today.ts",
+      "kind": "new",
+      "next": "70763348a7bbaf3b"
+    },
+    {
+      "path": "src/lib/types.ts",
+      "kind": "new",
+      "next": "64b2400dc911d7b9"
+    },
+    {
+      "path": "src/main.tsx",
+      "kind": "new",
+      "next": "6e9e5807fcbd48b7"
+    },
+    {
+      "path": "supabase/functions/medipeople-admin-users/index.ts",
+      "kind": "new",
+      "next": "21e288f6d09f87d0"
+    },
+    {
+      "path": "supabase/migrations/0001_stage01_foundation.sql",
+      "kind": "new",
+      "next": "cd99f6704bc3e6c0"
+    },
+    {
+      "path": "tsconfig.app.json",
+      "kind": "new",
+      "next": "f3480cf101c896f7"
+    },
+    {
+      "path": "tsconfig.json",
+      "kind": "new",
+      "next": "770b4140bbb581e2"
+    },
+    {
+      "path": "tsconfig.node.json",
+      "kind": "new",
+      "next": "1ca801fc9398bd62"
+    },
+    {
+      "path": "vercel.json",
+      "kind": "new",
+      "next": "95afea9bf2f21c9b"
+    },
+    {
+      "path": "vite.config.ts",
+      "kind": "new",
+      "next": "e153125342bb1486"
+    }
+  ],
+  "sql": [
+    {
+      "name": "0001_stage01_foundation.sql",
+      "hash": "cd99f6704bc3e6c0"
+    }
+  ],
+  "functions": [
+    {
+      "name": "medipeople-admin-users",
+      "verify_jwt": false
+    }
+  ],
+  "dependencies": {}
+}

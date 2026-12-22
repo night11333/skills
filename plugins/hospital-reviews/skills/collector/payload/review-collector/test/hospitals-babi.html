@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>가짜 바비톡 병원 후기(시험용)</title></head>
+<body>
+<!-- 수집 도구 시험용 가짜 페이지. 바비톡 병원 후기 탭의 모양만 흉내 낸다. 닉네임, 메일, 후기는 모두 지어낸 것이다.
+     날짜는 열 때마다 한국 시간의 오늘을 기준으로 만든다: 오늘, 어제, 40일 전. 처음에는 인기순이라 순서가 섞여 있다. -->
+<h1>새봄의원(신사점)</h1>
+<p>홈</p><p>후기</p>
+<div id="sort"><p id="now">인기순</p></div>
+<div id="list"></div>
+<p>123명이 상담 신청한 병원이에요!</p>
+<p>병원 상담신청</p>
+<p>주식회사 바비톡</p>
+<script>
+  function day(n) {
+    var d = new Date(Date.now() + 9 * 3600000 - n * 86400000)
+    var p = function (x) { return String(x).padStart(2, '0') }
+    return d.getUTCFullYear() + '.' + p(d.getUTCMonth() + 1) + '.' + p(d.getUTCDate())
+  }
+  function kday(n) {
+    var d = new Date(Date.now() + 9 * 3600000 - n * 86400000)
+    return d.getUTCFullYear() + '년 ' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일'
+  }
+  // 시술시기는 후기를 쓴 날의 7일 앞으로 둔다(가장 최근 후기는 쓴 날 받은 것으로 둔다).
+  function card(nick, ago, event, price, category, body) {
+    return '<div><p>' + nick + '</p><p>' + day(ago) + '</p><p>후</p><p>' + event + '</p><p>' + price + '</p><p>VAT 포함</p>' +
+      '<p>' + category + '</p><p>시술시기 ' + kday(ago + 7) + '</p><p>' + body + '</p><p>..더보기</p></div>'
+  }
+  var reviews = [
+    { ago: 1, html: card('하핫니', 1, '새봄 리쥬란 이벤트', '660,000원', '스킨부스터', '효과가 아직 잘 모르겠어요. 비싼 편이에요.') },
+    { ago: 40, html: card('물안굥', 40, '새봄 제모', '99,000원', '제모', '오래된 후기라 빠져야 해요.') },
+    { ago: 0, html: '<div><p>푸라이패</p><p>' + day(0) + '</p><p>사진이 없는 후기예요</p><p>새봄 울쎄라</p><p>1,628,000원</p><p>VAT 포함</p>' +
+        '<p>얼굴 레이저리프팅</p><p>시술시기 ' + kday(0) + '</p><p>원장님이 꼼꼼하셨어요. 문의는 test.user@example.com 으로 했어요.</p><p>..더보기</p></div>' },
+  ]
+  function render(list) { document.getElementById('list').innerHTML = list.map(function (r) { return r.html }).join('') }
+  render(reviews)
+  document.getElementById('now').addEventListener('click', function () {
+    var menu = document.createElement('div')
+    menu.innerHTML = '<p>인기순</p><p id="newest">최신순</p><p>별점 높은 순</p>'
+    document.body.appendChild(menu)
+    document.getElementById('newest').addEventListener('click', function () {
+      render(reviews.slice().sort(function (a, b) { return a.ago - b.ago }))
+      menu.remove()
+    })
+  })
+</script>
+</body>
+</html>

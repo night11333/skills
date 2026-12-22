@@ -30,6 +30,10 @@ claude plugin install seo-aeo@night11333-skills
 | [keys](plugins/keys/README.md) | 깃허브·버셀·수파베이스 키를 입력 창으로 받아 `.env` 만들고 연결 확인 | `/keys:setup` |
 | [kakao-connect](plugins/kakao-connect/README.md) | 카카오톡 나에게 보내기 연결. 키를 받아 리다이렉트 URI 를 알려 주고 토큰 저장, 시험 카톡 | `/kakao-connect:setup` |
 | [law-mcp](plugins/law-mcp/README.md) | 법제처 MCP 연결과 법제처 OPEN API 인증값(OC) 받기 | `/law-mcp:setup` |
+| [hospital-base](plugins/hospital-base/README.md) | 병원 프로그램 바탕(아이디 로그인, 역할, 직원 명부, 병원 설정) 넣고 깃허브·수파베이스·버셀에 올리기. 병원사람들 12시간 과정 1파트 | `/hospital-base:setup` |
+| [hospital-attendance](plugins/hospital-attendance/README.md) | 근태관리(직원 엑셀, 근무표, 휴가·연차, 필수 인원, 월 근태). 따라잡기: PIN 출퇴근과 지문기 파일, 근무표 자동 작성. 2파트 | `/hospital-attendance:setup` |
+| [hospital-stock](plugins/hospital-stock/README.md) | 재고관리(재고 현황, 입고·출고, 발주, 실사, 시술별 재료). 따라잡기: 진료 목록으로 빼기, 거래명세서 입고. 3파트 | `/hospital-stock:setup` |
+| [hospital-reviews](plugins/hospital-reviews/README.md) | 후기관리(후기 넣기, 번호 가리기, 분류, 시술·시간대 뽑기, 모아 보기)와 후기 수집기. 4파트 | `/hospital-reviews:setup` |
 
 ## 업데이트·삭제
 

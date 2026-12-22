@@ -1,0 +1,13 @@
+{
+  "name": "medipeople-review-collector",
+  "private": true,
+  "version": "1.0.0",
+  "description": "직원 노트북에서 손으로 돌리는 고객 후기 수집기(CSV 파일 만들기). 병원 프로그램과 따로 설치해요.",
+  "scripts": {
+    "collect": "node collect.cjs",
+    "test": "node test/run-test.cjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.61.0"
+  }
+}

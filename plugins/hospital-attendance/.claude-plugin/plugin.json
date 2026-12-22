@@ -1,0 +1,21 @@
+{
+  "name": "hospital-attendance",
+  "version": "0.2.1",
+  "description": "병원 프로그램에 근태관리(직원 엑셀 가져오기, 근무 종류, 근무표, 휴가·연차, 필수 인원 확인, 월 근태)를 더합니다. 수업에서 직접 만드는 PIN 출퇴근 화면, 지문기 파일 읽기, 근무표 자동 작성은 따라잡기 스킬로 받습니다. 병원사람들 12시간 AI 과정 4~6차시용.",
+  "author": {
+    "name": "night11333",
+    "url": "https://github.com/night11333"
+  },
+  "homepage": "https://github.com/night11333/skills/tree/main/plugins/hospital-attendance",
+  "repository": "https://github.com/night11333/skills",
+  "license": "MIT",
+  "keywords": [
+    "hospital",
+    "attendance",
+    "schedule",
+    "leave",
+    "supabase",
+    "react",
+    "korean"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "skill": "stock-usage",
+  "requires": [
+    "src/lib/stockTypes.ts",
+    "src/features/stock/StockTxPage.tsx",
+    "src/features/stock/MaterialsPage.tsx"
+  ],
+  "files": [
+    {
+      "path": "src/domain/usageImport.test.ts",
+      "kind": "new",
+      "next": "db209f4ebb8156a5"
+    },
+    {
+      "path": "src/domain/usageImport.ts",
+      "kind": "new",
+      "next": "47a5831ab5e7268e"
+    },
+    {
+      "path": "src/features/stock/StockTxPage.tsx",
+      "kind": "change",
+      "base": "3951c66c89f54c32",
+      "next": "e57da9eb1cbc5f2c"
+    },
+    {
+      "path": "src/features/stock/UsageImportModal.tsx",
+      "kind": "new",
+      "next": "4f79abd0fec5f594"
+    }
+  ],
+  "sql": [],
+  "dependencies": {}
+}

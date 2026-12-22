@@ -1,0 +1,35 @@
+{
+  "_안내": "이 파일을 복사해 config.json을 만들어요(후기관리 스킬 /hospital-reviews:collector가 만들어 줘요). 강남언니와 바비톡은 로그인 모드로 돌아요: 먼저 node open-browser.cjs로 수집용 크롬을 띄우고 그 창에서 직접 로그인해요. 모은 후기는 out 폴더에 CSV 파일로 생겨요.",
+  "outDir": "out",
+  "hospital": {
+    "name": "우리 병원 이름(예: 새봄의원)"
+  },
+  "browser": {
+    "port": 9350,
+    "profileDir": "~/.medipeople-review-chrome"
+  },
+  "_firstRunDays": "처음 돌릴 때 오늘에서 며칠 앞의 후기까지 모을지(0~30). 두 번째부터는 지난번에 끝까지 돈 날부터 모아요.",
+  "firstRunDays": 14,
+  "channel": "chrome",
+  "headless": false,
+  "pauseMs": 3000,
+  "maxPages": 5,
+  "maxReviews": 100,
+  "sources": [
+    {
+      "platform": "강남언니",
+      "mode": "login",
+      "enabled": true,
+      "robotsCheck": false,
+      "hospitalUrl": "",
+      "확인": "2026-12-17 실제 화면으로 확인함. robots.txt가 모든 프로그램을 막아 두었지만, 하루 한 번 우리 병원 후기만 보는 조건으로 확인을 건너뛰기로 했어요(사용자 결정). 검색으로 병원을 잘못 고르면 hospitalUrl에 https://unni.app/hospitals/번호 를 적어요"
+    },
+    {
+      "platform": "바비톡",
+      "mode": "login",
+      "enabled": true,
+      "hospitalUrl": "",
+      "확인": "2026-12-17 실제 화면으로 확인함. 후기는 로그인해야 보여요. 짧은 시간에 여러 번 열면 '등록된 정보가 없어요'만 나오며 잠시 막혀요. hospitalUrl에는 https://babitalk.com/hospitals/번호 를 적어요"
+    }
+  ]
+}

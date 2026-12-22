@@ -1,0 +1,32 @@
+{
+  "skill": "stock-inbound",
+  "requires": [
+    "src/lib/stockTypes.ts",
+    "src/features/stock/ReorderPage.tsx"
+  ],
+  "files": [
+    {
+      "path": "src/domain/invoiceImport.test.ts",
+      "kind": "new",
+      "next": "df423e5f563b56b5"
+    },
+    {
+      "path": "src/domain/invoiceImport.ts",
+      "kind": "new",
+      "next": "625cc1cd70dbcdc7"
+    },
+    {
+      "path": "src/features/stock/InvoiceImportModal.tsx",
+      "kind": "new",
+      "next": "e2808c40135d1358"
+    },
+    {
+      "path": "src/features/stock/ReorderPage.tsx",
+      "kind": "change",
+      "base": "3403726f40347d58",
+      "next": "468653dd1016f614"
+    }
+  ],
+  "sql": [],
+  "dependencies": {}
+}

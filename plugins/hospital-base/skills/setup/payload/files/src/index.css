@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans:
+    'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic',
+    'Apple SD Gothic Neo', sans-serif;
+
+  /* 병원사람들 로고의 짙은 청록(#1F4341)에서 뽑은 색. 900이 로고 색이다 */
+  --color-brand-50: #f2f8f7;
+  --color-brand-100: #e3efed;
+  --color-brand-200: #c9dfdc;
+  --color-brand-300: #a3c8c3;
+  --color-brand-400: #77aba5;
+  --color-brand-500: #4f8c86;
+  --color-brand-600: #3b746f;
+  --color-brand-700: #2f605c;
+  --color-brand-800: #27514e;
+  --color-brand-900: #1f4341;
+  --color-brand-950: #0f2524;
+
+  /* 로고 옆 두 점의 따뜻한 회갈색에서 뽑은 보조 색 */
+  --color-sand-50: #f8f7f4;
+  --color-sand-100: #f0eee8;
+  --color-sand-200: #e2ded3;
+  --color-sand-300: #cbc5b6;
+  --color-sand-400: #a9a392;
+  --color-sand-500: #8a867b;
+  --color-sand-600: #72705e;
+  --color-sand-700: #5b5a4b;
+
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-sand-50 text-slate-900 antialiased;
+  font-family: var(--font-sans);
+  font-feature-settings: 'tnum' 0;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+input[type='number']::-webkit-inner-spin-button {
+  opacity: 0.4;
+}
+
+/* 인쇄: .no-print 는 숨기고, .print-only 는 인쇄 때만 보인다 */
+.print-only {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body {
+    background: #fff;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+  .print-plain {
+    box-shadow: none !important;
+    border-color: #d4d4d4 !important;
+  }
+  main {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+}

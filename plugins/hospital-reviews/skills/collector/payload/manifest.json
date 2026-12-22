@@ -1,0 +1,64 @@
+{
+  "skill": "hospital-reviews-collector",
+  "files": [
+    {
+      "path": "review-collector/.gitignore",
+      "hash": "f88c5e437fed1ff1"
+    },
+    {
+      "path": "review-collector/README.md",
+      "hash": "eaea8f79c1b807e9"
+    },
+    {
+      "path": "review-collector/collect.cjs",
+      "hash": "314b4bc8244438f4"
+    },
+    {
+      "path": "review-collector/config.example.json",
+      "hash": "4bfcca32a14a1555"
+    },
+    {
+      "path": "review-collector/open-browser.cjs",
+      "hash": "5b507a5cceb769a0"
+    },
+    {
+      "path": "review-collector/package.json",
+      "hash": "eb659b9a94638510"
+    },
+    {
+      "path": "review-collector/test/babi-search.html",
+      "hash": "692be0c428952a66"
+    },
+    {
+      "path": "review-collector/test/captcha.html",
+      "hash": "d198e5c4c104afab"
+    },
+    {
+      "path": "review-collector/test/fixture.html",
+      "hash": "53866c094ed46853"
+    },
+    {
+      "path": "review-collector/test/hospitals-babi.html",
+      "hash": "0de19c415c237fd5"
+    },
+    {
+      "path": "review-collector/test/hospitals-unni.html",
+      "hash": "8f597e9ddce42900"
+    },
+    {
+      "path": "review-collector/test/run-test.cjs",
+      "hash": "f7dfbe25ca304e36"
+    },
+    {
+      "path": "review-collector/test/sample-output.csv",
+      "hash": "14ee49ac33bbd475"
+    },
+    {
+      "path": "review-collector/test/unni-search.html",
+      "hash": "be643014a1735ed7"
+    }
+  ],
+  "dependencies": {
+    "playwright-core": "1.61.0"
+  }
+}

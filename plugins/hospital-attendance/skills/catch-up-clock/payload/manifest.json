@@ -1,0 +1,33 @@
+{
+  "skill": "attendance-clock",
+  "requires": [
+    "src/features/schedule/SchedulePage.tsx",
+    "src/domain/dataImport.ts"
+  ],
+  "files": [
+    {
+      "path": "src/App.tsx",
+      "kind": "change",
+      "base": "b7d973dc9c6d0a74",
+      "next": "a18b6b2eeef35dce"
+    },
+    {
+      "path": "src/features/attendance/ImportModal.tsx",
+      "kind": "new",
+      "next": "04cd04d6010cfed0"
+    },
+    {
+      "path": "src/features/attendance/KioskPage.tsx",
+      "kind": "new",
+      "next": "44346a6db0d56a94"
+    },
+    {
+      "path": "src/features/attendance/RecordsPage.tsx",
+      "kind": "change",
+      "base": "e0cb02060583ee66",
+      "next": "273daf0aa2852555"
+    }
+  ],
+  "sql": [],
+  "dependencies": {}
+}

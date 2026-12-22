@@ -1,0 +1,327 @@
+{
+  "skill": "hospital-attendance",
+  "requires": [],
+  "files": [
+    {
+      "path": "src/App.tsx",
+      "kind": "change",
+      "base": "07e3956d3b12df61",
+      "next": "b7d973dc9c6d0a74"
+    },
+    {
+      "path": "src/components/ui.tsx",
+      "kind": "change",
+      "base": "75c088a9cde20fef",
+      "next": "739e781a1fdf90e4"
+    },
+    {
+      "path": "src/domain/alerts.ts",
+      "kind": "new",
+      "next": "3c324bba79ce2806"
+    },
+    {
+      "path": "src/domain/attendance.ts",
+      "kind": "new",
+      "next": "4d73f4ab425527e1"
+    },
+    {
+      "path": "src/domain/attendanceImport.ts",
+      "kind": "new",
+      "next": "c24ea1fc42266c8a"
+    },
+    {
+      "path": "src/domain/attendanceSkill.test.ts",
+      "kind": "new",
+      "next": "f739b209b93d6ee2"
+    },
+    {
+      "path": "src/domain/dataImport.ts",
+      "kind": "new",
+      "next": "36042999a4683a5a"
+    },
+    {
+      "path": "src/domain/holidays.ts",
+      "kind": "change",
+      "base": "369964e02b8d663e",
+      "next": "02f50f646b85d9de"
+    },
+    {
+      "path": "src/domain/leave.ts",
+      "kind": "new",
+      "next": "d33c2cb8d4c91b16"
+    },
+    {
+      "path": "src/domain/monthly.test.ts",
+      "kind": "new",
+      "next": "c341befb4668e36c"
+    },
+    {
+      "path": "src/domain/monthly.ts",
+      "kind": "new",
+      "next": "201dd2927e894407"
+    },
+    {
+      "path": "src/domain/schedule.ts",
+      "kind": "new",
+      "next": "30d21ba693716862"
+    },
+    {
+      "path": "src/domain/settings.ts",
+      "kind": "change",
+      "base": "3944c8c7a0d74616",
+      "next": "b4f63bb8a4d926f2"
+    },
+    {
+      "path": "src/domain/staffing.ts",
+      "kind": "new",
+      "next": "71947d59337e02a3"
+    },
+    {
+      "path": "src/domain/stage02.test.ts",
+      "kind": "new",
+      "next": "680fb9bfa92939a2"
+    },
+    {
+      "path": "src/domain/stage03.test.ts",
+      "kind": "new",
+      "next": "eb885ff1dafcc926"
+    },
+    {
+      "path": "src/features/alerts/AlertsPage.tsx",
+      "kind": "new",
+      "next": "1b7d0e550cc8b719"
+    },
+    {
+      "path": "src/features/attendance/MyClockCard.tsx",
+      "kind": "new",
+      "next": "eaa09c452e098947"
+    },
+    {
+      "path": "src/features/attendance/RecordsPage.tsx",
+      "kind": "new",
+      "next": "e0cb02060583ee66"
+    },
+    {
+      "path": "src/features/attendance/shared.tsx",
+      "kind": "new",
+      "next": "a5ca5451440a3da7"
+    },
+    {
+      "path": "src/features/attendance/TodayAttendanceCard.tsx",
+      "kind": "new",
+      "next": "eb51e17942db55bb"
+    },
+    {
+      "path": "src/features/attendance/TodayPage.tsx",
+      "kind": "new",
+      "next": "380f720fc42e7c9a"
+    },
+    {
+      "path": "src/features/employees/EmployeesPage.tsx",
+      "kind": "change",
+      "base": "e4940144754dd57e",
+      "next": "db69c6699f62e6fd"
+    },
+    {
+      "path": "src/features/employees/StaffImportModal.tsx",
+      "kind": "new",
+      "next": "afd5f11e8e59eab9"
+    },
+    {
+      "path": "src/features/home/DashboardPage.tsx",
+      "kind": "change",
+      "base": "c8db788107b5a9ca",
+      "next": "eec4eaa44ac993ea"
+    },
+    {
+      "path": "src/features/home/MePage.tsx",
+      "kind": "change",
+      "base": "9247e91374d9d00f",
+      "next": "181b7084210d90df"
+    },
+    {
+      "path": "src/features/leave/AbsencePeriods.tsx",
+      "kind": "new",
+      "next": "4400af4c9cf30db3"
+    },
+    {
+      "path": "src/features/leave/LeavePage.tsx",
+      "kind": "new",
+      "next": "ec1aa8307b031225"
+    },
+    {
+      "path": "src/features/leave/LeaveSummaryCard.tsx",
+      "kind": "new",
+      "next": "ffd12b3f49e1c4b5"
+    },
+    {
+      "path": "src/features/leave/MyLeaveCard.tsx",
+      "kind": "new",
+      "next": "c3fd05a646ed1a55"
+    },
+    {
+      "path": "src/features/leave/shared.tsx",
+      "kind": "new",
+      "next": "931590cf73f3e14d"
+    },
+    {
+      "path": "src/features/monthly/sheets.ts",
+      "kind": "new",
+      "next": "61a3858b60466fc4"
+    },
+    {
+      "path": "src/features/monthly/SummaryPage.tsx",
+      "kind": "new",
+      "next": "5abd77b2322d3a75"
+    },
+    {
+      "path": "src/features/schedule/SchedulePage.tsx",
+      "kind": "new",
+      "next": "946c93c4b92c5237"
+    },
+    {
+      "path": "src/features/settings/SettingsPage.tsx",
+      "kind": "change",
+      "base": "d9fbe63c16f72f97",
+      "next": "eb3fa7e20a563137"
+    },
+    {
+      "path": "src/features/settings/ShiftsTab.tsx",
+      "kind": "new",
+      "next": "62a3f1287c8697f1"
+    },
+    {
+      "path": "src/layout/AppShell.tsx",
+      "kind": "change",
+      "base": "aafae8e2456b4ebb",
+      "next": "be666d0309a0de39"
+    },
+    {
+      "path": "src/layout/nav.test.ts",
+      "kind": "change",
+      "base": "0963c0db14311c28",
+      "next": "c0b13d6709de902d"
+    },
+    {
+      "path": "src/layout/nav.ts",
+      "kind": "change",
+      "base": "b6aec41e4c418fb6",
+      "next": "6b784793d90fad6a"
+    },
+    {
+      "path": "src/lib/alerts.ts",
+      "kind": "new",
+      "next": "ab9a4e5cdd30e27d"
+    },
+    {
+      "path": "src/lib/attendance.ts",
+      "kind": "new",
+      "next": "afbcaac0d97253f9"
+    },
+    {
+      "path": "src/lib/data.ts",
+      "kind": "change",
+      "base": "abfffc8450e907d5",
+      "next": "64e45d2d08e19add"
+    },
+    {
+      "path": "src/lib/dataImport.ts",
+      "kind": "new",
+      "next": "f3675b660f0c1bf5"
+    },
+    {
+      "path": "src/lib/leave.ts",
+      "kind": "new",
+      "next": "9979b843ff45123c"
+    },
+    {
+      "path": "src/lib/monthAttendance.ts",
+      "kind": "new",
+      "next": "1f0d26813714a571"
+    },
+    {
+      "path": "src/lib/readTable.ts",
+      "kind": "new",
+      "next": "00b8bec7800118d1"
+    },
+    {
+      "path": "src/lib/schedule.ts",
+      "kind": "new",
+      "next": "4a8c999e5532fa45"
+    },
+    {
+      "path": "src/lib/types.ts",
+      "kind": "change",
+      "base": "64b2400dc911d7b9",
+      "next": "d08a322b4adcbf98"
+    },
+    {
+      "path": "supabase/migrations/att_01_attendance.sql",
+      "kind": "new",
+      "next": "906772c08392a08f"
+    },
+    {
+      "path": "supabase/migrations/att_02_clock_exempt.sql",
+      "kind": "new",
+      "next": "3700ca3fded691c7"
+    },
+    {
+      "path": "supabase/migrations/att_03_leave.sql",
+      "kind": "new",
+      "next": "6012e8cf591a8c82"
+    },
+    {
+      "path": "supabase/migrations/att_04_leave_fix.sql",
+      "kind": "new",
+      "next": "4e628ed580908a48"
+    },
+    {
+      "path": "supabase/migrations/att_05_staffing.sql",
+      "kind": "new",
+      "next": "bad9f6a305f8677e"
+    },
+    {
+      "path": "supabase/migrations/att_06_schedule.sql",
+      "kind": "new",
+      "next": "ad1ba57b29f06df2"
+    },
+    {
+      "path": "supabase/migrations/att_07_staff_import.sql",
+      "kind": "new",
+      "next": "5f911048a616f402"
+    }
+  ],
+  "sql": [
+    {
+      "name": "att_01_attendance.sql",
+      "hash": "906772c08392a08f"
+    },
+    {
+      "name": "att_02_clock_exempt.sql",
+      "hash": "3700ca3fded691c7"
+    },
+    {
+      "name": "att_03_leave.sql",
+      "hash": "6012e8cf591a8c82"
+    },
+    {
+      "name": "att_04_leave_fix.sql",
+      "hash": "4e628ed580908a48"
+    },
+    {
+      "name": "att_05_staffing.sql",
+      "hash": "bad9f6a305f8677e"
+    },
+    {
+      "name": "att_06_schedule.sql",
+      "hash": "ad1ba57b29f06df2"
+    },
+    {
+      "name": "att_07_staff_import.sql",
+      "hash": "5f911048a616f402"
+    }
+  ],
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

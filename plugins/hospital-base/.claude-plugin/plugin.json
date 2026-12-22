@@ -1,0 +1,20 @@
+{
+  "name": "hospital-base",
+  "version": "0.1.0",
+  "description": "빈 작업 폴더에 병원 프로그램의 바탕(아이디 로그인, 역할 다섯 가지, 직원 명부, 병원 설정, 계정·권한)을 넣고, 내 수파베이스·깃허브·버셀 계정으로 인터넷에 올립니다. 병원사람들 12시간 AI 과정 1파트(3차시)용.",
+  "author": {
+    "name": "night11333",
+    "url": "https://github.com/night11333"
+  },
+  "homepage": "https://github.com/night11333/skills/tree/main/plugins/hospital-base",
+  "repository": "https://github.com/night11333/skills",
+  "license": "MIT",
+  "keywords": [
+    "hospital",
+    "supabase",
+    "vercel",
+    "github",
+    "react",
+    "korean"
+  ]
+}

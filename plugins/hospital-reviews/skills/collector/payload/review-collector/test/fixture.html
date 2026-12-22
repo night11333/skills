@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>가짜 후기 페이지(시험용)</title></head>
+<body>
+<!-- 수집 도구 시험용 가짜 페이지. 이름, 전화번호, 후기는 모두 지어낸 것이다. -->
+<h1>새봄의원 방문자 후기(가짜)</h1>
+<ul id="list">
+  <li class="review">
+    <span class="nick">봄날123</span><img class="profile" alt="프로필">
+    <span class="date">어제 오후 2:30</span><span class="star">★★★★★</span><span class="tag">보톡스</span>
+    <p class="body">설명을 자세히 해 주셔서 좋았어요. 상담 실장님 연락처 010-1234-5678로 문의했어요.</p>
+    <div class="reply">소중한 후기 감사합니다.</div>
+    <a class="link" href="https://example.com/review/1">원문</a>
+  </li>
+  <li class="review">
+    <span class="nick">가을바람</span>
+    <span class="date">3일 전</span><span class="star">2</span><span class="tag">레이저 토닝</span>
+    <p class="body">대기 시간이 너무 길었어요. 한 시간 넘게 기다렸어요.</p>
+    <a class="link" href="https://example.com/review/2">원문</a>
+  </li>
+  <li class="review">
+    <span class="nick">미래인</span>
+    <span class="date">2099.01.01</span><span class="star">5</span>
+    <p class="body">오늘보다 뒤 날짜라 빠져야 하는 후기예요.</p>
+  </li>
+  <li class="review">
+    <span class="nick">빈글</span>
+    <span class="date">2026.12.01</span><span class="star">4</span>
+    <p class="body"> </p>
+  </li>
+</ul>
+<button id="more" type="button">더보기</button>
+<script>
+  document.getElementById('more').addEventListener('click', function () {
+    var li = document.createElement('li')
+    li.className = 'review'
+    li.innerHTML = '<span class="nick">겨울밤</span><span class="date">2026.12.10</span><span class="star">3</span>' +
+      '<p class="body">주차가 불편했어요. 주민번호 900101-1234567 적는 칸이 있었어요.</p>' +
+      '<a class="link" href="https://example.com/review/3">원문</a>'
+    document.getElementById('list').appendChild(li)
+    this.remove()
+  })
+</script>
+</body>
+</html>

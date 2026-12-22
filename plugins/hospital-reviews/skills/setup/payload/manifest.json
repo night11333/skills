@@ -1,0 +1,115 @@
+{
+  "skill": "hospital-reviews",
+  "requires": [],
+  "files": [
+    {
+      "path": "src/App.tsx",
+      "kind": "change",
+      "base": "07e3956d3b12df61",
+      "next": "b7ec812a0989b161"
+    },
+    {
+      "path": "src/domain/attendanceImport.ts",
+      "kind": "new",
+      "next": "c24ea1fc42266c8a"
+    },
+    {
+      "path": "src/domain/review-rule-samples.json",
+      "kind": "new",
+      "next": "2ffd6a83a32363e7"
+    },
+    {
+      "path": "src/domain/review-sample.csv",
+      "kind": "new",
+      "next": "dcf63e938f843388"
+    },
+    {
+      "path": "src/domain/reviewExtract.test.ts",
+      "kind": "new",
+      "next": "9033a9e707958f09"
+    },
+    {
+      "path": "src/domain/reviewExtract.ts",
+      "kind": "new",
+      "next": "5aa1e7a8c4124534"
+    },
+    {
+      "path": "src/domain/reviews.test.ts",
+      "kind": "new",
+      "next": "7f21aa084fff3920"
+    },
+    {
+      "path": "src/domain/reviews.ts",
+      "kind": "new",
+      "next": "866f8144af6fa0ff"
+    },
+    {
+      "path": "src/domain/reviewSettings.ts",
+      "kind": "new",
+      "next": "f3d30d9810c68c1f"
+    },
+    {
+      "path": "src/features/home/DashboardPage.tsx",
+      "kind": "change",
+      "base": "c8db788107b5a9ca",
+      "next": "95baf9a47b81ceb0"
+    },
+    {
+      "path": "src/features/marketing/ReviewCheckCard.tsx",
+      "kind": "new",
+      "next": "793e999920bcc4d8"
+    },
+    {
+      "path": "src/features/marketing/ReviewsPage.tsx",
+      "kind": "new",
+      "next": "456ccb5103af6b9a"
+    },
+    {
+      "path": "src/features/settings/ReviewSettingsTab.tsx",
+      "kind": "new",
+      "next": "3b9ba6a6b5f46cc0"
+    },
+    {
+      "path": "src/features/settings/SettingsPage.tsx",
+      "kind": "change",
+      "base": "d9fbe63c16f72f97",
+      "next": "51471b7f107a154b"
+    },
+    {
+      "path": "src/layout/nav.test.ts",
+      "kind": "change",
+      "base": "0963c0db14311c28",
+      "next": "286eb12f865cfbe2"
+    },
+    {
+      "path": "src/layout/nav.ts",
+      "kind": "change",
+      "base": "b6aec41e4c418fb6",
+      "next": "002308c864558006"
+    },
+    {
+      "path": "src/lib/readTable.ts",
+      "kind": "new",
+      "next": "00b8bec7800118d1"
+    },
+    {
+      "path": "src/lib/reviews.ts",
+      "kind": "new",
+      "next": "2b7a94d003eb1388"
+    },
+    {
+      "path": "supabase/migrations/rev_01_reviews.sql",
+      "kind": "new",
+      "next": "dcc0a4bcebb75a5f"
+    }
+  ],
+  "sql": [
+    {
+      "name": "rev_01_reviews.sql",
+      "hash": "dcc0a4bcebb75a5f"
+    }
+  ],
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}
