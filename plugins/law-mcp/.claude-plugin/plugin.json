@@ -1,0 +1,13 @@
+{
+  "name": "law-mcp",
+  "version": "0.1.0",
+  "description": "법제처 MCP 를 클로드 코드에 연결하고, 법제처 OPEN API 인증값(OC)을 입력 창으로 받아 .env 의 LAW_OC 로 저장한 뒤 법령 검색으로 확인합니다. 가입·신청 화면은 작업용 브라우저(Playwright)로 열어 시스템 정보 칸을 채워 둡니다.",
+  "author": {
+    "name": "night11333",
+    "url": "https://github.com/night11333"
+  },
+  "homepage": "https://github.com/night11333/skills/tree/main/plugins/law-mcp",
+  "repository": "https://github.com/night11333/skills",
+  "license": "MIT",
+  "keywords": ["law", "mcp", "law-go-kr", "open-api", "playwright", "korean"]
+}

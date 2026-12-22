@@ -1,0 +1,13 @@
+{
+  "name": "kakao-connect",
+  "version": "0.1.0",
+  "description": "카카오톡 나에게 보내기를 연결합니다. 카카오 개발자 화면을 작업용 브라우저(Playwright)로 안내하고, 키는 입력 창으로 받아 리다이렉트 URI 를 알려 준 뒤, 내 PC 에서 토큰을 받아 .env 에 저장하고 시험 카톡을 보냅니다.",
+  "author": {
+    "name": "night11333",
+    "url": "https://github.com/night11333"
+  },
+  "homepage": "https://github.com/night11333/skills/tree/main/plugins/kakao-connect",
+  "repository": "https://github.com/night11333/skills",
+  "license": "MIT",
+  "keywords": ["kakao", "kakaotalk", "notification", "oauth", "playwright", "korean"]
+}

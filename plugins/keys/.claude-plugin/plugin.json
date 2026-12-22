@@ -1,0 +1,13 @@
+{
+  "name": "keys",
+  "version": "0.1.0",
+  "description": "깃허브·버셀·수파베이스 API 키를 따로 뜨는 입력 창으로 받아 .env 를 만들고, 키마다 실제로 붙는지 확인합니다. 키 만드는 화면은 작업용 브라우저(Playwright)로 열어 이름·권한을 채워 둡니다.",
+  "author": {
+    "name": "night11333",
+    "url": "https://github.com/night11333"
+  },
+  "homepage": "https://github.com/night11333/skills/tree/main/plugins/keys",
+  "repository": "https://github.com/night11333/skills",
+  "license": "MIT",
+  "keywords": ["github", "vercel", "supabase", "env", "api-key", "playwright", "korean"]
+}
