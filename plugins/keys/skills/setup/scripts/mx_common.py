@@ -478,9 +478,7 @@ class _Page:
         self._pw = sync_playwright().start()
         self.browser = self._pw.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
         self.ctx = self.browser.contexts[0]
-        pages = [p for p in self.ctx.pages if not p.url.startswith("devtools://")]
-        self.page = pages[-1] if pages else self.ctx.new_page()
-        self.page.bring_to_front()
+        self.page = _front_page(self.ctx)
         return self
 
     def __exit__(self, *exc):
@@ -488,6 +486,36 @@ class _Page:
             self._pw.stop()  # 연결만 끊는다. 창은 그대로 남는다.
         except Exception:
             pass
+
+
+def _tab_id(ctx, page) -> str | None:
+    try:
+        s = ctx.new_cdp_session(page)
+        tid = s.send("Target.getTargetInfo")["targetInfo"]["targetId"]
+        s.detach()
+        return tid
+    except Exception:
+        return None
+
+
+def _remember(ctx, page) -> None:
+    """마지막으로 다룬 탭을 적어 둔다. 다음 명령은 그 탭에서 이어 한다."""
+    st = _state()
+    st["tab"] = _tab_id(ctx, page)
+    WEB_STATE.write_text(json.dumps(st), encoding="utf-8")
+
+
+def _front_page(ctx):
+    """마지막으로 다룬 탭을 고른다. 그 탭이 닫혔으면 마지막 탭."""
+    pages = [p for p in ctx.pages if not p.url.startswith("devtools://")]
+    if not pages:
+        return ctx.new_page()
+    want = _state().get("tab")
+    if want:
+        for p in pages:
+            if _tab_id(ctx, p) == want:
+                return p
+    return pages[-1]
 
 
 def locate(page, sel: str):
@@ -518,6 +546,7 @@ def web_goto(url: str, new_tab: bool = False) -> None:
         page = w.ctx.new_page() if new_tab else w.page
         page.goto(url, wait_until="domcontentloaded", timeout=45000)
         page.bring_to_front()
+        _remember(w.ctx, page)
         _settle(page)
         say(f"열었습니다: {_here(page)}")
 
@@ -573,6 +602,7 @@ def web_act(action: str, sel: str, value: str | None = None) -> None:
             target.select_option(label=value, timeout=10000)
         elif action == "press":
             target.press(value or "Enter", timeout=10000)
+        _remember(w.ctx, w.page)
         _settle(w.page, 800)
         say(f"{action} 했습니다 ({sel}{'' if n == 1 else f', 같은 것 {n}개 중 첫 번째'}) → {_here(w.page)}")
 
@@ -612,12 +642,21 @@ def web_stop() -> None:
 
 
 def cmd_web(args: list[str]) -> int:
-    """web start [주소] | goto 주소 | tab 주소 | snap | find 글자 | click 대상 | fill 대상 값 | check 대상 |
-    select 대상 보기 | press 대상 키 | wait-url 무늬 [초] | stop"""
+    """web start [주소] | goto 주소 | tab 주소 | tabs | use 번호 | snap | find 글자 | click 대상 | fill 대상 값 |
+    check 대상 | select 대상 보기 | press 대상 키 | wait-url 무늬 [초] | stop"""
     if not args:
         say(cmd_web.__doc__)
         return 2
-    sub, rest = args[0], args[1:]
+    try:
+        return _web(args[0], args[1:])
+    except Stop:
+        raise
+    except Exception as e:  # 플레이라이트 오류는 첫 줄만 보여 준다
+        first = (str(e).strip().splitlines() or [""])[0]
+        raise Stop(f"화면 조작 실패 ({type(e).__name__}): {mask(first)[:300]}")
+
+
+def _web(sub: str, rest: list[str]) -> int:
     if sub == "start":
         port = web_start(rest[0] if rest else None)
         say(f"작업용 브라우저가 떠 있습니다 (평소 크롬과 따로인 창, 포트 {port})")
@@ -631,6 +670,18 @@ def cmd_web(args: list[str]) -> int:
         web_act(sub, rest[0])
     elif sub in ("fill", "select", "press"):
         web_act(sub, rest[0], rest[1] if len(rest) > 1 else None)
+    elif sub == "tabs":
+        with _Page() as w:
+            pages = [p for p in w.ctx.pages if not p.url.startswith("devtools://")]
+            for i, p in enumerate(pages, 1):
+                say(f"{i}. {'(지금) ' if p == w.page else ''}{_here(p)}")
+    elif sub == "use":
+        with _Page() as w:
+            pages = [p for p in w.ctx.pages if not p.url.startswith("devtools://")]
+            p = pages[int(rest[0]) - 1]
+            p.bring_to_front()
+            _remember(w.ctx, p)
+            say(f"이 탭을 씁니다: {_here(p)}")
     elif sub == "wait-url":
         return web_wait_url(rest[0], int(rest[1]) if len(rest) > 1 else 300)
     elif sub == "stop":
