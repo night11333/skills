@@ -5,7 +5,7 @@ import { mergeSettings, DEFAULT_SETTINGS } from './settings'
 import { aliasProblem, findItemByName, itemProblem, materialsFor, nameKey, remainingLots, reorderRow, stockRights, stockStatus, stockTotals, treatmentProblem, usableQty, type StockTxLike } from './stock'
 import { ITEM_FIELDS, MATERIAL_FIELDS, canImport, checkItemRows, checkMaterialRows, findHeaderRow, groupTreatments, guessColumns, unusedColumns } from './stockImport'
 
-const TODAY = '2027-01-15'
+const TODAY = '2026-12-18'
 const CATS = DEFAULT_SETTINGS.stock.categories
 
 /** 12h-07-items.xlsx 첫 시트(맨 위 줄이 열 이름) */

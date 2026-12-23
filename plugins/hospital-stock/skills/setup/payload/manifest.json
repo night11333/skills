@@ -32,7 +32,7 @@
     {
       "path": "src/domain/stockSkill.test.ts",
       "kind": "new",
-      "next": "a83cf7b4d4539d95"
+      "next": "e57f18ac59d5ac8d"
     },
     {
       "path": "src/features/home/DashboardPage.tsx",

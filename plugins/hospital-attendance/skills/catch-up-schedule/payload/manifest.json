@@ -8,7 +8,7 @@
     {
       "path": "src/domain/autoSchedule.test.ts",
       "kind": "new",
-      "next": "7a03ec8663ef64e0"
+      "next": "990dd02fbe019371"
     },
     {
       "path": "src/domain/autoSchedule.ts",

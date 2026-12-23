@@ -23,12 +23,12 @@ const employees: AutoEmployee[] = raw.map(([id, name, dept, days, start, end, br
 }))
 const staffing = { 데스크: [3, 3, 3, 3, 3, 2, 0], 간호: [2, 2, 2, 2, 2, 1, 0], 상담: [1, 1, 1, 1, 1, 1, 0], 피부관리: [1, 1, 1, 1, 1, 1, 0] }
 const settings = { ...DEFAULT_SETTINGS, staffing }
-const dates = daysBetween('2027-01-01', '2027-01-31')
+const dates = daysBetween('2026-12-01', '2026-12-31')
 const leaves = {
-  '1003': [{ leave_type: '오후반차', start_date: '2027-01-08', end_date: '2027-01-08' }],
-  '1002': [{ leave_type: '연차', start_date: '2027-01-14', end_date: '2027-01-14' }],
-  '1006': [{ leave_type: '오전반차', start_date: '2027-01-20', end_date: '2027-01-20' }],
-  '1011': [{ leave_type: '연차', start_date: '2027-01-25', end_date: '2027-01-26' }],
+  '1003': [{ leave_type: '오후반차', start_date: '2026-12-11', end_date: '2026-12-11' }],
+  '1002': [{ leave_type: '연차', start_date: '2026-12-17', end_date: '2026-12-17' }],
+  '1006': [{ leave_type: '오전반차', start_date: '2026-12-23', end_date: '2026-12-23' }],
+  '1011': [{ leave_type: '연차', start_date: '2026-12-28', end_date: '2026-12-29' }],
 }
 const SAT = { 5: 'S' }
 const at = (cells: { employee_id: string; work_date: string; shift_code: string }[], id: string, d: string) => cells.find((c) => c.employee_id === id && c.work_date === d)?.shift_code
@@ -37,52 +37,52 @@ describe('근무표 자동 작성', () => {
   const r = autoSchedule({ employees, dates, settings, leaves, fillShift: SAT })
 
   it('기본 근무: 데스크는 주간(D), 시간제 임소율은 오전(M), 쉬는 요일과 공휴일은 휴무', () => {
-    expect(at(r.cells, '1001', '2027-01-04')).toBe('D')
-    expect(at(r.cells, '1008', '2027-01-04')).toBe('M')
-    expect(at(r.cells, '1008', '2027-01-05')).toBe('OFF')
-    expect(employees.every((e) => at(r.cells, e.id, '2027-01-01') === 'OFF')).toBe(true)
-    expect(at(r.cells, '1001', '2027-01-03')).toBe('OFF')
+    expect(at(r.cells, '1001', '2026-12-07')).toBe('D')
+    expect(at(r.cells, '1008', '2026-12-07')).toBe('M')
+    expect(at(r.cells, '1008', '2026-12-08')).toBe('OFF')
+    expect(employees.every((e) => at(r.cells, e.id, '2026-12-25') === 'OFF')).toBe(true)
+    expect(at(r.cells, '1001', '2026-12-06')).toBe('OFF')
   })
 
   it('하루 휴가인 날은 칸을 비우고, 반차인 날은 기본 근무 그대로 둔다', () => {
-    expect(at(r.cells, '1002', '2027-01-14')).toBeUndefined()
-    expect(at(r.cells, '1003', '2027-01-08')).toBe('D')
+    expect(at(r.cells, '1002', '2026-12-17')).toBeUndefined()
+    expect(at(r.cells, '1003', '2026-12-11')).toBe('D')
   })
 
   it('토요일마다 데스크 2명, 간호 1명을 토요일 근무(S)로 채우고 돌아가며 넣는다', () => {
-    const sats = ['2027-01-02', '2027-01-09', '2027-01-16', '2027-01-23', '2027-01-30']
+    const sats = ['2026-12-05', '2026-12-12', '2026-12-19', '2026-12-26']
     for (const d of sats) {
       const f = r.filled.filter((c) => c.work_date === d)
       expect(f.map((c) => c.shift_code).every((s) => s === 'S')).toBe(true)
       expect(f.filter((c) => c.employee_id <= '1004')).toHaveLength(2)
       expect(f.filter((c) => c.employee_id >= '1005' && c.employee_id <= '1008')).toHaveLength(1)
     }
-    expect(r.filled).toHaveLength(15)
-    expect(['1001', '1002', '1003', '1004'].map((id) => r.counts[id].filled).sort()).toEqual([2, 2, 3, 3])
-    expect(['1005', '1006', '1007', '1008'].map((id) => r.counts[id].filled).sort()).toEqual([1, 1, 1, 2])
+    expect(r.filled).toHaveLength(12)
+    expect(['1001', '1002', '1003', '1004'].map((id) => r.counts[id].filled).sort()).toEqual([2, 2, 2, 2])
+    expect(['1005', '1006', '1007', '1008'].map((id) => r.counts[id].filled).sort()).toEqual([1, 1, 1, 1])
     expect(r.gaps).toEqual([])
   })
 
   it('손으로 넣은 칸은 바꾸지 않는다', () => {
-    const keep = [{ employee_id: '1001', work_date: '2027-01-02', shift_code: 'OFF', off: true, start_time: null, end_time: null, break_min: 0 }]
+    const keep = [{ employee_id: '1001', work_date: '2026-12-05', shift_code: 'OFF', off: true, start_time: null, end_time: null, break_min: 0 }]
     const k = autoSchedule({ employees, dates, settings, leaves, fillShift: SAT, keep })
-    expect(at(k.cells, '1001', '2027-01-02')).toBe('OFF')
-    expect(k.filled.filter((c) => c.work_date === '2027-01-02' && c.employee_id <= '1004').map((c) => c.employee_id)).not.toContain('1001')
+    expect(at(k.cells, '1001', '2026-12-05')).toBe('OFF')
+    expect(k.filled.filter((c) => c.work_date === '2026-12-05' && c.employee_id <= '1004').map((c) => c.employee_id)).not.toContain('1001')
   })
 
   it('채우고도 모자라는 날은 모자라는 날로 돌려준다', () => {
     const s = { ...settings, staffing: { ...staffing, 피부관리: [1, 1, 3, 1, 1, 1, 0] } }
     const g = autoSchedule({ employees, dates, settings: s, leaves, fillShift: SAT })
     const wed = g.gaps.filter((x) => x.dept === '피부관리')
-    expect(wed.map((x) => x.date)).toEqual(['2027-01-06', '2027-01-13', '2027-01-20', '2027-01-27'])
+    expect(wed.map((x) => x.date)).toEqual(['2026-12-02', '2026-12-09', '2026-12-16', '2026-12-23', '2026-12-30'])
     expect(wed.every((x) => x.need === 3 && x.have === 2)).toBe(true)
   })
 
   it('한 주에 6일을 넘게 넣지 않는다', () => {
     const s = { ...settings, staffing: { ...staffing, 데스크: [3, 3, 3, 3, 3, 2, 4] } }
     const g = autoSchedule({ employees, dates, settings: s, leaves, fillShift: { 5: 'S', 6: 'S' } })
-    // 일요일 1/10: 데스크 4명 모두 월~금 5일에 토요일까지 나온 두 사람은 6일이라 넣지 못한다
-    const sun = g.gaps.find((x) => x.date === '2027-01-10' && x.dept === '데스크')
-    expect(sun).toEqual({ date: '2027-01-10', dept: '데스크', need: 4, have: 2 })
+    // 일요일 12/13: 데스크 4명 모두 월~금 5일에 토요일까지 나온 두 사람은 6일이라 넣지 못한다
+    const sun = g.gaps.find((x) => x.date === '2026-12-13' && x.dept === '데스크')
+    expect(sun).toEqual({ date: '2026-12-13', dept: '데스크', need: 4, have: 2 })
   })
 })

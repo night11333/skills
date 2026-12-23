@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { findInvoiceColumns, inboundMemo, planInbound, readInvoice, type InvoiceItem } from './invoiceImport'
 
-const TODAY = '2027-01-15'
+const TODAY = '2026-12-18'
 const HEADER = ['품목', '규격', '수량', '단가', '금액', '유효기간', '로트']
 const INVOICE_A: string[][] = [
   HEADER,
