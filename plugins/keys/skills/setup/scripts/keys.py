@@ -1,12 +1,17 @@
 """깃허브·버셀·수파베이스 키를 입력 창으로 받아 .env 에 적고, 키마다 실제로 붙는지 확인한다.
 
 PY keys.py ready                         파이썬·플레이라이트·브라우저 확인
+PY keys.py tools                         노드(Node.js)·깃(Git)이 있는지, 노드가 20.19 이상인지
 PY keys.py check <폴더>                  .env 에 키 이름이 있는지 (값은 내지 않음)
 PY keys.py ask <폴더> [github vercel supabase]   키 입력 창 띄우기 (곧바로 작업 번호를 돌려줌)
 PY keys.py wait <작업 번호>              입력 창이 끝날 때까지 기다리기
 PY keys.py verify <폴더> [github vercel supabase] 키로 서비스에 붙어 보기
 PY keys.py web …                         작업용 브라우저 (mx_common.cmd_web 참고)
 """
+import os
+import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -29,6 +34,7 @@ SERVICES = {
     },
 }
 GITHUB_SCOPES = ["repo", "workflow", "read:org"]
+NODE_MIN = (20, 19)  # 홈페이지(Next.js)를 만드는 데 필요한 노드 버전
 
 
 def pick(args):
@@ -134,6 +140,71 @@ def cmd_verify(args):
     return 0 if bad == 0 else 5
 
 
+def usual_places(name):
+    """PATH 에 없을 때 찾아볼, 설치 프로그램이 기본으로 두는 자리."""
+    if mx.IS_WIN:
+        pf = [os.environ.get(k) for k in ("PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432")]
+        local = os.environ.get("LOCALAPPDATA")
+        if name == "node":
+            return [os.path.join(b, "nodejs", "node.exe") for b in pf if b]
+        return [os.path.join(b, "Git", "cmd", "git.exe") for b in pf if b] + \
+            ([os.path.join(local, "Programs", "Git", "cmd", "git.exe")] if local else [])
+    if name == "node":
+        return ["/usr/local/bin/node", "/opt/homebrew/bin/node"]
+    return ["/usr/local/bin/git", "/opt/homebrew/bin/git"]
+
+
+def first_line(cmd):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    lines = (r.stdout or "").strip().splitlines()
+    return lines[0].strip() if r.returncode == 0 and lines else None
+
+
+def tool_version(name):
+    """(버전 숫자 묶음, 이 대화에서 바로 쓸 수 있는지). 없으면 (None, False)."""
+    exe = shutil.which(name)
+    # 맥의 /usr/bin/git 은 개발 도구가 없으면 설치 창만 띄우는 껍데기다. 부르기 전에 먼저 본다
+    if exe and mx.IS_MAC and name == "git" and os.path.realpath(exe) == "/usr/bin/git" \
+            and first_line(["xcode-select", "-p"]) is None:
+        exe = None
+    on_path = bool(exe)
+    if not exe:
+        exe = next((c for c in usual_places(name) if os.path.exists(c)), None)
+    m = re.search(r"\d+(?:\.\d+)+", first_line([exe, "--version"]) or "") if exe else None
+    if not m:
+        return None, False
+    return tuple(int(x) for x in m.group(0).split(".")[:3]), on_path
+
+
+def cmd_tools(_args):
+    need, reopen = [], []
+    for name, label, short in (("node", "노드(Node.js)", "노드"), ("git", "깃(Git)", "깃")):
+        ver, on_path = tool_version(name)
+        if not ver:
+            mx.say(f"{label}: 없음")
+            need.append(short)
+            continue
+        text = ("v" if name == "node" else "") + ".".join(str(x) for x in ver)
+        if name == "node" and ver[:2] < NODE_MIN:
+            mx.say(f"{label}: {text} ({NODE_MIN[0]}.{NODE_MIN[1]} 이상이 필요해요)")
+            need.append(short)
+        elif not on_path:
+            mx.say(f"{label}: {text} (깔려 있지만 이 대화에서는 아직 쓸 수 없어요)")
+            reopen.append(short)
+        else:
+            mx.say(f"{label}: {text}")
+    if need:
+        mx.say("설치 필요: " + ", ".join(need))
+    elif reopen:
+        mx.say("앱 다시 열기 필요: " + ", ".join(reopen))
+    else:
+        mx.say("준비됨")
+    return 0
+
+
 if __name__ == "__main__":
-    mx.run_main({"ready": mx.cmd_ready, "check": cmd_check, "ask": cmd_ask, "wait": cmd_wait,
+    mx.run_main({"ready": mx.cmd_ready, "tools": cmd_tools, "check": cmd_check, "ask": cmd_ask, "wait": cmd_wait,
                  "verify": cmd_verify, "web": mx.cmd_web})

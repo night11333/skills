@@ -8,11 +8,15 @@ PY kakao.py wait <작업 번호>       입력 창이 끝날 때까지 기다리�
 PY kakao.py login <폴더> [초]      카카오 동의 화면을 열고, 동의하면 토큰을 받아 .env 에 적는다
 PY kakao.py send <폴더> [글] [--link 주소]   나에게 카톡 보내기 (토큰이 끝났으면 먼저 새로 받음)
 PY kakao.py refresh <폴더>         토큰 새로 받기
+PY kakao.py server-push <폴더>     카카오 값을 홈페이지 서버(수파베이스 kakao_tokens 표)로 옮긴다
+PY kakao.py server-check <폴더>    서버에 카카오 값이 있는지와 만료 날짜 (토큰은 읽지 않음)
+PY kakao.py server-log <폴더> [줄 수]   서버가 남긴 알림 기록(notify_log) 보기
 PY kakao.py web …                  작업용 브라우저 (mx_common.cmd_web 참고)
 """
 import datetime as dt
 import http.server
 import json
+import re
 import secrets
 import socket
 import sys
@@ -306,6 +310,157 @@ def cmd_send(args):
     return 5
 
 
+# ───────────── 홈페이지 서버(수파베이스)로 옮기기 ─────────────
+ADMIN_FIRST = "홈페이지에 관리 화면이 아직 없는 것 같아요. /bizlic-home-admin:setup 을 먼저 합니다"
+
+
+def supabase_of(f):
+    """(수파베이스 주소, 비밀 키). .env.local 이 먼저고, 없으면 .env 에서 읽는다."""
+    local, env = mx.read_env(f / ".env.local"), mx.read_env(mx.env_path(f))
+    url = (local.get("NEXT_PUBLIC_SUPABASE_URL") or env.get("NEXT_PUBLIC_SUPABASE_URL") or "").rstrip("/")
+    key = local.get("SUPABASE_SECRET_KEY") or env.get("SUPABASE_SECRET_KEY")
+    missing = [n for n, v in (("NEXT_PUBLIC_SUPABASE_URL", url), ("SUPABASE_SECRET_KEY", key)) if not v]
+    if missing:
+        raise mx.Stop(f".env.local 에 {', '.join(missing)} 가 없습니다. {ADMIN_FIRST}")
+    u = urllib.parse.urlsplit(url)
+    if u.scheme != "https" and not (u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1", "::1")):
+        raise mx.Stop("NEXT_PUBLIC_SUPABASE_URL 이 https:// 로 시작하지 않습니다. 비밀 키를 보내지 않았습니다")
+    return url, key
+
+
+def supabase_rest(method, url, key, table, query="", rows=None):
+    headers = {"apikey": key, "Authorization": f"Bearer {key}"}
+    data = None
+    if rows is not None:
+        headers.update({"Content-Type": "application/json", "Prefer": "resolution=merge-duplicates,return=minimal"})
+        data = json.dumps(rows)
+    return mx.http(method, f"{url}/rest/v1/{table}{query}", headers, data)
+
+
+def rest_error(st, body, table, hide=()):
+    """수파베이스가 거절한 까닭을 쉬운 말로. 키와 토큰 값은 내지 않는다."""
+    code = str(body.get("code") or "") if isinstance(body, dict) else ""
+    msg = str(body.get("message") or "") if isinstance(body, dict) else str(body)
+    if code == "42501":
+        return (f"서버의 비밀 키로도 {table} 표를 쓸 권한이 없어요 (42501). "
+                "/bizlic-home-admin:setup 을 다시 해서 표의 권한(grant)을 넣습니다")
+    if st in (401, 403):
+        return (f"수파베이스가 비밀 키를 받아 주지 않았어요 ({st}). .env.local 의 SUPABASE_SECRET_KEY 가 "
+                "틀렸거나 다른 프로젝트의 것입니다")
+    if st == 404 or code in ("PGRST205", "42P01") or "does not exist" in msg:
+        return f"수파베이스에 {table} 표가 없어요 ({code or st}). {ADMIN_FIRST}"
+    for v in hide:  # 응답에 우리가 보낸 값이 섞여 나오는 일을 막는다
+        if v:
+            msg = msg.replace(v, "[가린 값]")
+    return f"수파베이스가 거절했어요 ({st} {code}): {mx.mask(msg)[:200]}".replace(" )", ")")
+
+
+def parse_server(s):
+    """수파베이스가 준 시각. 소수 초 자릿수가 들쭉날쭉해서 떼고 읽는다."""
+    if not isinstance(s, str):
+        return None
+    t = parse(re.sub(r"\.\d+", "", s.strip()).replace("Z", "+00:00"))
+    return t.replace(tzinfo=dt.timezone.utc) if t and t.tzinfo is None else t
+
+
+def utc(t):
+    return t.astimezone(dt.timezone.utc).isoformat(timespec="seconds") if t else None
+
+
+def show(t):
+    return iso(t) if t else "모름"
+
+
+def cmd_server_push(args):
+    f, rest_args = folder_of(args)
+    force = "--force" in rest_args
+    path = mx.env_path(f)
+    env = mx.read_env(path)
+    missing = [n for n in ("KAKAO_REST_API_KEY", "KAKAO_ACCESS_TOKEN", "KAKAO_REFRESH_TOKEN") if not env.get(n)]
+    if missing:
+        raise mx.Stop(f".env 에 {', '.join(missing)} 가 없습니다. 앞 단계(ask, login, send)를 먼저 끝냅니다")
+    url, key = supabase_of(f)
+    exp = parse(env.get("KAKAO_ACCESS_TOKEN_EXPIRES_AT"))
+    if not exp or exp - now() < dt.timedelta(minutes=30):
+        refresh(path, env)
+        env = mx.read_env(path)
+        exp = parse(env.get("KAKAO_ACCESS_TOKEN_EXPIRES_AT"))
+        mx.say("토큰이 끝나 가서 새로 받았습니다")
+    rexp = parse(env.get("KAKAO_REFRESH_TOKEN_EXPIRES_AT"))
+    hide = [key] + [env.get(n) for n in NAMES if not n.endswith("_EXPIRES_AT") and n != "KAKAO_REDIRECT_URI"]
+    # 서버가 스스로 새로 받은 값이 더 새것이면 옛 값으로 덮어쓰지 않는다
+    st, _, body = supabase_rest("GET", url, key, "kakao_tokens", "?select=refresh_expires_at&id=eq.1")
+    if st != 200 or not isinstance(body, list):
+        mx.say("❌ " + rest_error(st, body, "kakao_tokens", hide))
+        return 5
+    there = parse_server(body[0].get("refresh_expires_at")) if body else None
+    if there and rexp and there - rexp > dt.timedelta(minutes=1) and not force:
+        mx.say("서버에 이미 더 새 카카오 값이 있어서 옮기지 않았어요 (서버가 스스로 새로 받은 값)")
+        mx.say(f"   서버의 다시 받기용 토큰 만료: {show(there)}")
+        mx.say("   알림이 잘 오면 그대로 둡니다. 알림이 멈췄으면 login 을 다시 한 뒤 server-push 를 합니다")
+        return 0
+    row = {"id": 1, "rest_api_key": env["KAKAO_REST_API_KEY"], "client_secret": env.get("KAKAO_CLIENT_SECRET") or None,
+           "access_token": env["KAKAO_ACCESS_TOKEN"], "access_expires_at": utc(exp),
+           "refresh_token": env["KAKAO_REFRESH_TOKEN"], "refresh_expires_at": utc(rexp), "updated_at": utc(now())}
+    st, _, body = supabase_rest("POST", url, key, "kakao_tokens", "?on_conflict=id", [row])
+    if st not in (200, 201, 204):
+        mx.say("❌ " + rest_error(st, body, "kakao_tokens", hide))
+        return 5
+    mx.say("✅ 서버(수파베이스 kakao_tokens)에 카카오 값을 옮겼어요")
+    mx.say(f"   토큰 만료: {show(exp)}")
+    mx.say(f"   다시 받기용 토큰 만료: {show(rexp)}")
+    return 0
+
+
+def cmd_server_check(args):
+    f, _ = folder_of(args)
+    url, key = supabase_of(f)
+    # 토큰 칸은 고르지 않는다. 날짜만 읽는다
+    st, _, body = supabase_rest("GET", url, key, "kakao_tokens",
+                       "?select=access_expires_at,refresh_expires_at,updated_at&id=eq.1")
+    if st != 200 or not isinstance(body, list):
+        mx.say("❌ " + rest_error(st, body, "kakao_tokens", [key]))
+        return 5
+    if not body:
+        mx.say("서버의 카카오 값: 없음. server-push 를 합니다")
+        return 0
+    a, r, u = (parse_server(body[0].get(k)) for k in ("access_expires_at", "refresh_expires_at", "updated_at"))
+    mx.say("서버의 카카오 값: 있음")
+    mx.say(f"   토큰 만료: {show(a)} (끝나면 서버가 스스로 새로 받아요)")
+    mx.say(f"   다시 받기용 토큰 만료: {show(r)}")
+    mx.say(f"   마지막으로 바뀐 때: {show(u)}")
+    if r and r <= now():
+        mx.say("⚠️ 다시 받기용 토큰이 끝났어요. login 을 다시 한 뒤 server-push 를 합니다")
+    elif r and r - now() < dt.timedelta(days=14):
+        mx.say("⚠️ 다시 받기용 토큰이 14일 안에 끝나요. 알림이 멈추면 login 을 다시 한 뒤 server-push 를 합니다")
+    return 0
+
+
+def cmd_server_log(args):
+    f, rest_args = folder_of(args)
+    try:
+        n = max(1, min(50, int(rest_args[0]))) if rest_args else 5
+    except ValueError:
+        raise mx.Stop("줄 수는 숫자로 적습니다 (1~50)")
+    url, key = supabase_of(f)
+    st, _, body = supabase_rest("GET", url, key, "notify_log",
+                       f"?select=kind,ok,detail,created_at&order=created_at.desc&limit={n}")
+    if st != 200 or not isinstance(body, list):
+        mx.say("❌ " + rest_error(st, body, "notify_log", [key]))
+        return 5
+    if not body:
+        mx.say("알림 기록이 아직 없어요. 홈페이지에서 상담을 한 건 남긴 뒤 다시 봅니다")
+        return 0
+    mx.say("시각 | 종류 | 결과 | 내용 (새것부터)")
+    for row in body:
+        t = parse_server(row.get("created_at"))
+        when = t.astimezone().strftime("%Y-%m-%d %H:%M:%S") if t else "모름"
+        detail = mx.mask(" ".join(str(row.get("detail") or "").split()))[:120]
+        mx.say(f"{when} | {row.get('kind') or '?'} | {'됨' if row.get('ok') is True else '안 됨'} | {detail}")
+    return 0
+
+
 if __name__ == "__main__":
     mx.run_main({"ready": mx.cmd_ready, "check": cmd_check, "uri": cmd_uri, "ask": cmd_ask, "wait": cmd_wait,
-                 "login": cmd_login, "send": cmd_send, "refresh": cmd_refresh, "web": mx.cmd_web})
+                 "login": cmd_login, "send": cmd_send, "refresh": cmd_refresh, "server-push": cmd_server_push,
+                 "server-check": cmd_server_check, "server-log": cmd_server_log, "web": mx.cmd_web})

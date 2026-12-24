@@ -52,7 +52,7 @@
     {
       "name": "keys",
       "source": "./plugins/keys",
-      "description": "깃허브·버셀·수파베이스 API 키를 따로 뜨는 입력 창으로 받아 .env 를 만들고, 키마다 실제로 붙는지 확인합니다.",
+      "description": "깃허브·버셀·수파베이스 API 키를 따로 뜨는 입력 창으로 받아 .env 를 만들고, 키마다 실제로 붙는지 확인합니다. 홈페이지를 만드는 데 필요한 노드·깃이 있는지도 봅니다.",
       "category": "productivity",
       "keywords": [
         "github",
@@ -67,7 +67,7 @@
     {
       "name": "kakao-connect",
       "source": "./plugins/kakao-connect",
-      "description": "카카오톡 나에게 보내기를 연결합니다. 키는 입력 창으로 받고, 리다이렉트 URI 를 알려 준 뒤 내 PC 에서 토큰을 받아 .env 에 저장하고 시험 카톡을 보냅니다.",
+      "description": "카카오톡 나에게 보내기를 연결합니다. 키는 입력 창으로 받고, 리다이렉트 URI 를 알려 준 뒤 내 PC 에서 토큰을 받아 .env 에 저장하고 시험 카톡을 보냅니다. bizlic-home 홈페이지면 새 상담이 올 때 홈페이지 서버가 카톡을 보내게 잇습니다.",
       "category": "productivity",
       "keywords": [
         "kakao",
@@ -147,6 +147,76 @@
         "marketing",
         "supabase",
         "react",
+        "korean"
+      ]
+    },
+    {
+      "name": "bizlic-home-front",
+      "source": "./plugins/bizlic-home-front",
+      "description": "브랜딩 홈페이지의 화면을 만듭니다(Next.js). 지금 폴더를 먼저 살펴보고, 빠진 것을 알려 주고, 넣을 것을 물은 뒤 끝까지 만들어 깃허브와 버셀에 올립니다. 코드는 들어 있지 않고, 만들 것의 약속과 점검 도구가 들어 있습니다.",
+      "category": "productivity",
+      "keywords": [
+        "nextjs",
+        "homepage",
+        "branding",
+        "vercel",
+        "github",
+        "korean"
+      ]
+    },
+    {
+      "name": "bizlic-home-admin",
+      "source": "./plugins/bizlic-home-admin",
+      "description": "브랜딩 홈페이지에 관리 화면을 붙입니다(Next.js + 수파베이스). 표와 잠금(권한), 잠금 점검, 관리자 계정, 상담·글·사이트 정보 관리, 카톡 알림 자리까지 만듭니다. 상담 접수는 점검을 통과할 때까지 꺼 둡니다.",
+      "category": "productivity",
+      "keywords": [
+        "nextjs",
+        "supabase",
+        "admin",
+        "rls",
+        "homepage",
+        "korean"
+      ]
+    },
+    {
+      "name": "bizlic-home-check",
+      "source": "./plugins/bizlic-home-check",
+      "description": "브랜딩 홈페이지를 점검합니다. 화면, 흐름, 잠금(밖에서 읽고 쓸 수 있는 것), 키와 백업을 돌려 보고 결과를 알려 줍니다. 통과하면 상담 접수를 켜고, 망가졌을 때 잘 되던 때로 되돌립니다. 점검은 알려 주기만 하고 아무것도 막지 않습니다.",
+      "category": "productivity",
+      "keywords": [
+        "nextjs",
+        "supabase",
+        "rls",
+        "check",
+        "restore",
+        "korean"
+      ]
+    },
+    {
+      "name": "bizlic-home-writer",
+      "source": "./plugins/bizlic-home-writer",
+      "description": "브랜딩 홈페이지의 관리 화면에 글쓰기 설정(말투, 주제, 편성, 자동 공개 스위치)과 글쓰기 버튼을 만듭니다. 평소 글은 노트북의 클로드 코드가 설정대로 써서 숨긴 초안으로 저장합니다.",
+      "category": "productivity",
+      "keywords": [
+        "nextjs",
+        "supabase",
+        "blog",
+        "writer",
+        "claude",
+        "korean"
+      ]
+    },
+    {
+      "name": "bizlic-home-image",
+      "source": "./plugins/bizlic-home-image",
+      "description": "브랜딩 홈페이지 글의 표지 그림과 네이버 썸네일을 만드는 기능을 붙입니다. 글자 없는 그림 한 장만 OpenAI 로 그리고 제목 글자는 코드가 얹습니다. 키가 없으면 색 바탕에 제목만 얹습니다.",
+      "category": "productivity",
+      "keywords": [
+        "nextjs",
+        "supabase",
+        "blog",
+        "thumbnail",
+        "openai",
         "korean"
       ]
     }

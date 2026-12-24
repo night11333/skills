@@ -1,0 +1,13 @@
+{
+  "name": "bizlic-home-check",
+  "version": "0.1.0",
+  "description": "브랜딩 홈페이지를 점검합니다. 화면, 흐름, 잠금(밖에서 읽고 쓸 수 있는 것), 키와 백업을 돌려 보고 결과를 알려 줍니다. 통과하면 상담 접수를 켜고, 망가졌을 때 잘 되던 때로 되돌립니다. 점검은 알려 주기만 하고 아무것도 막지 않습니다.",
+  "author": {
+    "name": "night11333",
+    "url": "https://github.com/night11333"
+  },
+  "homepage": "https://github.com/night11333/skills/tree/main/plugins/bizlic-home-check",
+  "repository": "https://github.com/night11333/skills",
+  "license": "MIT",
+  "keywords": ["nextjs", "supabase", "rls", "check", "restore", "korean"]
+}

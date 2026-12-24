@@ -33,6 +33,11 @@ claude plugin install seo-aeo@night11333-skills
 | [hospital-base](plugins/hospital-base/README.md) | 병원 프로그램 바탕(아이디 로그인, 역할, 직원 명부, 병원 설정) 넣고 깃허브·수파베이스·버셀에 올리기. 병원사람들 12시간 과정 1파트 | `/hospital-base:setup` |
 | [hospital-attendance](plugins/hospital-attendance/README.md) | 근태관리(직원 엑셀, 근무표, 휴가·연차, 필수 인원, 월 근태). 따라잡기: PIN 출퇴근과 지문기 파일, 근무표 자동 작성. 2파트 | `/hospital-attendance:setup` |
 | [hospital-stock](plugins/hospital-stock/README.md) | 재고관리(재고 현황, 입고·출고, 발주, 실사, 시술별 재료). 따라잡기: 진료 목록으로 빼기, 거래명세서 입고. 3파트 | `/hospital-stock:setup` |
+| [bizlic-home-front](plugins/bizlic-home-front/README.md) | 브랜딩 홈페이지 화면 만들기(Next.js). 폴더를 먼저 살펴보고 빠진 것만 더한 뒤 깃허브·버셀에 올림. 미니AX 브랜딩 과정 1차시 | `/bizlic-home-front:setup` |
+| [bizlic-home-admin](plugins/bizlic-home-admin/README.md) | 홈페이지에 관리 화면 붙이기(수파베이스 표와 잠금, 잠금 점검, 상담·글·사이트 정보 관리, 카톡 알림 자리). 2차시 | `/bizlic-home-admin:setup` |
+| [bizlic-home-check](plugins/bizlic-home-check/README.md) | 홈페이지 점검(화면, 흐름, 잠금, 키와 백업), 상담 접수 켜기, 잘 되던 때로 되돌리기. 점검은 알려 주기만 함 | `/bizlic-home-check:setup` |
+| [bizlic-home-writer](plugins/bizlic-home-writer/README.md) | 관리 화면에 글쓰기 설정(말투, 주제, 편성, 자동 공개 스위치)과 글쓰기 버튼 만들기. 설정대로 초안 쓰기. 2차시 | `/bizlic-home-writer:setup` · `/bizlic-home-writer:write` |
+| [bizlic-home-image](plugins/bizlic-home-image/README.md) | 글의 표지 그림과 네이버 썸네일 만들기. 글자 없는 그림 한 장만 OpenAI 로 그리고 제목은 코드가 얹음. 3차시 | `/bizlic-home-image:setup` |
 | [hospital-reviews](plugins/hospital-reviews/README.md) | 후기관리(후기 넣기, 번호 가리기, 분류, 시술·시간대 뽑기, 모아 보기)와 후기 수집기. 4파트 | `/hospital-reviews:setup` |
 
 ## 업데이트·삭제
@@ -52,7 +57,8 @@ claude plugin uninstall <스킬 이름>@night11333-skills
 3. 검사한다: `claude plugin validate . --strict`, `claude plugin validate ./plugins/<스킬 이름> --strict`
 4. 스킬을 고칠 때마다 그 스킬의 `plugin.json`에서 `version`을 올린다. 버전이 그대로면 이미 설치한 사람에게 바뀐 내용이 전달되지 않는다.
 5. keys·kakao-connect·law-mcp 는 같은 공통 부품(`shared/mx_common.py`: 키 입력 창, 작업용 브라우저)을 쓴다. 원본만 고치고 `python tools/sync_common.py` 로 세 스킬에 복사한다. `--check` 를 붙이면 사본이 원본과 같은지만 본다.
-6. 이 저장소는 공개 저장소다. 고객 정보·사무소 내부 자료·비밀번호처럼 공개하면 안 되는 내용이 든 스킬은 넣지 않는다.
+6. bizlic-home 스킬 다섯 개는 같은 도구와 약속 문서(`shared/bizlic-home/`)를 쓴다. 원본만 고치고 `node tools/sync_bizlic_home.mjs` 로 다섯 스킬에 복사한다. `--check` 를 붙이면 사본이 원본과 같은지만 본다. 이 스킬들에는 홈페이지 코드를 넣지 않는다. 만들 것의 약속, 순서, 점검 방법만 넣는다.
+7. 이 저장소는 공개 저장소다. 고객 정보·사무소 내부 자료·비밀번호처럼 공개하면 안 되는 내용이 든 스킬은 넣지 않는다.
 
 ## 라이선스
 
