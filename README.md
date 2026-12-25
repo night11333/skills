@@ -39,6 +39,7 @@ claude plugin install seo-aeo@night11333-skills
 | [bizlic-home-writer](plugins/bizlic-home-writer/README.md) | 관리 화면에 글쓰기 설정(말투, 주제, 편성, 글쓰기 방식)과 글쓰기 버튼 만들기. 정한 일정대로 글을 쓰는 곳은 노트북과 홈페이지 가운데 고르기. 설정대로 초안 쓰기. 2차시 | `/bizlic-home-writer:setup` · `/bizlic-home-writer:write` |
 | [bizlic-home-image](plugins/bizlic-home-image/README.md) | 글의 표지 그림과 네이버 썸네일 만들기. 글자 없는 그림 한 장만 OpenAI 로 그리고 제목은 코드가 얹음. 3차시 | `/bizlic-home-image:setup` |
 | [ai-connect](plugins/ai-connect/README.md) | 내가 만든 프로그램이나 홈페이지에 AI 연결하기. 클로드, ChatGPT, 제미나이 가운데 골라 키를 받고 첫 기능까지 만듦 | `/ai-connect:setup` |
+| [workroom](plugins/workroom/README.md) | 내 일에서 AI 를 적용할 곳을 찾는 인터뷰. 일을 프로그램·AI·나로 나눈 '내 일의 AI 지도'와 맞는 메뉴 추천. 미니AX 바이브 코딩 4시간 과정 | `/workroom:interview` |
 | [hospital-reviews](plugins/hospital-reviews/README.md) | 후기관리(후기 넣기, 번호 가리기, 분류, 시술·시간대 뽑기, 모아 보기)와 후기 수집기. 4파트 | `/hospital-reviews:setup` |
 
 ## 업데이트·삭제

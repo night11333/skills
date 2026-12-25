@@ -1,0 +1,13 @@
+{
+  "name": "workroom",
+  "version": "0.1.0",
+  "description": "내 일에서 AI 를 적용할 곳을 찾는 인터뷰입니다. 최근에 한 일을 하나씩 묻고, 프로그램·AI·내가 할 일로 나눈 '내 일의 AI 지도'와 나에게 맞는 메뉴를 만들어 줍니다.",
+  "author": {
+    "name": "night11333",
+    "url": "https://github.com/night11333"
+  },
+  "homepage": "https://github.com/night11333/skills/tree/main/plugins/workroom",
+  "repository": "https://github.com/night11333/skills",
+  "license": "MIT",
+  "keywords": ["interview", "ai-map", "workroom", "beginner", "korean"]
+}
