@@ -1,0 +1,28 @@
+# 설치한 꾸러미와 빌드 결과
+node_modules/
+dist/
+*.tsbuildinfo
+
+# 비밀 값. 저장소에 올리지 않아요
+.env
+.env.*
+!.env.example
+
+# 배포 도구가 만드는 폴더
+.vercel/
+supabase/.temp/
+supabase/.branches/
+
+# 클로드 코드의 개인 설정
+.claude/settings.local.json
+
+# 편집기와 운영체제 파일
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# 인터뷰 메모와 스킬이 남긴 파일
+.workroom/
+.skill-merge/

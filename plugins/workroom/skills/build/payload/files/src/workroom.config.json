@@ -1,0 +1,23 @@
+{
+  "title": "업무 프로그램",
+  "menus": [
+    {
+      "key": "tasks",
+      "label": "할 일",
+      "block": "챙김",
+      "when": "now",
+      "columns": [
+        { "key": "date", "label": "날짜", "type": "date", "required": true },
+        { "key": "title", "label": "제목", "type": "text" },
+        { "key": "content", "label": "내용", "type": "longtext" }
+      ],
+      "titleField": "title",
+      "dateField": "date"
+    }
+  ],
+  "cards": [
+    { "type": "unconfirmed", "title": "확인을 기다리는 것" },
+    { "type": "upcoming", "title": "다가오는 할 일", "menu": "tasks", "days": 7 },
+    { "type": "recent", "title": "최근에 넣은 것", "menu": "tasks" }
+  ]
+}
