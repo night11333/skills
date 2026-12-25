@@ -37,7 +37,7 @@ claude plugin install seo-aeo@night11333-skills
 | [bizlic-home-admin](plugins/bizlic-home-admin/README.md) | 홈페이지에 관리 화면 붙이기(수파베이스 표와 잠금, 잠금 점검, 상담·글·사이트 정보 관리, 카톡 알림 자리). 2차시 | `/bizlic-home-admin:setup` |
 | [bizlic-home-check](plugins/bizlic-home-check/README.md) | 홈페이지 점검(화면, 흐름, 잠금, 키와 백업), 상담 접수 켜기, 잘 되던 때로 되돌리기. 점검은 알려 주기만 함 | `/bizlic-home-check:setup` |
 | [bizlic-home-writer](plugins/bizlic-home-writer/README.md) | 관리 화면에 글쓰기 설정(말투, 주제, 편성, 글쓰기 방식)과 글쓰기 버튼 만들기. 정한 일정대로 글을 쓰는 곳은 노트북과 홈페이지 가운데 고르기. 설정대로 초안 쓰기. 2차시 | `/bizlic-home-writer:setup` · `/bizlic-home-writer:write` |
-| [bizlic-home-image](plugins/bizlic-home-image/README.md) | 글의 표지 그림과 네이버 썸네일 만들기. 글자 없는 그림 한 장만 OpenAI 로 그리고 제목은 코드가 얹음. 3차시 | `/bizlic-home-image:setup` |
+| [bizlic-home-image](plugins/bizlic-home-image/README.md) | 글의 표지 그림과 네이버 썸네일 만들기. 글자 없는 그림 한 장만 OpenAI 로 그리고 글자는 코드가 얹음. 글을 쓰면 저절로 붙음. 3차시 | `/bizlic-home-image:setup` |
 | [ai-connect](plugins/ai-connect/README.md) | 내가 만든 프로그램이나 홈페이지에 AI 연결하기. 클로드, ChatGPT, 제미나이 가운데 골라 키를 받고 첫 기능까지 만듦 | `/ai-connect:setup` |
 | [workroom](plugins/workroom/README.md) | 내 일에서 AI 를 적용할 곳을 찾는 인터뷰와, 그 지도대로 나 혼자 쓰는 업무 프로그램의 바탕(로그인, 대시보드, 첫 메뉴, 말로 넣는 길)을 만드는 스킬. 미니AX 바이브 코딩 4시간 과정 | `/workroom:interview`, `/workroom:build` |
 | [hospital-reviews](plugins/hospital-reviews/README.md) | 후기관리(후기 넣기, 번호 가리기, 분류, 시술·시간대 뽑기, 모아 보기)와 후기 수집기. 4파트 | `/hospital-reviews:setup` |

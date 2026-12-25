@@ -1222,13 +1222,13 @@ async function flowSchedule(ctx, cleanup, rid) {
   put(ctx, 'C5', OK, `숨긴 글과 내일 공개할 글은 밖에서 읽히지 않고, 어제 공개한 글만 읽혀요.${siteNote}`);
 }
 
-// 예약 글쓰기를 받는 서버 주소(/api/writer/run)는 전용 열쇠가 맞을 때만 일해야 한다. 열쇠 없이, 틀린 열쇠로 불러 본다.
+// 예약 글쓰기와 그림 만들기를 받는 서버 주소(/api/writer/run, /api/writer/image)는 전용 열쇠가 맞을 때만 일해야 한다. 열쇠 없이, 틀린 열쇠로 불러 본다.
 // 돌려주는 것: null(볼 수 없음), { ok: true }, { ok: false, why }
-async function probeWriterRun(ctx) {
-  if (!hasRoute(ctx, '/api/writer/run')) return null;
+async function probeWriter(ctx, route = '/api/writer/run', what = '글쓰기') {
+  if (!hasRoute(ctx, route)) return null;
   const site = await getSite(ctx);
   if (!site) return null;
-  const url = site.origin + R(ctx, '/api/writer/run');
+  const url = site.origin + R(ctx, route);
   for (const [word, headers] of [['열쇠 없이', {}], ['틀린 열쇠로', { Authorization: `Bearer ${crypto.randomBytes(24).toString('hex')}` }]]) {
     let status = 0;
     try {
@@ -1237,7 +1237,7 @@ async function probeWriterRun(ctx) {
       await r.arrayBuffer().catch(() => {});
     } catch { return null; }
     if (status === 404 || status === 405) return null; // 아직 올리지 않았거나 다른 모양
-    if (status !== 401 && status !== 403) return { ok: false, why: `${word} 불렀는데 거절하지 않았어요(상태 코드 ${status}). 누구나 글쓰기를 시켜 API 요금을 쓰게 할 수 있어요.` };
+    if (status !== 401 && status !== 403) return { ok: false, why: `${word} 불렀는데 거절하지 않았어요(상태 코드 ${status}). 누구나 ${what}를 시켜 API 요금을 쓰게 할 수 있어요.` };
   }
   return { ok: true };
 }
@@ -1281,7 +1281,7 @@ async function flowWriter(ctx) {
     const mode = modeRaw === undefined ? null : ['off', 'laptop', 'server'].includes(modeRaw) ? modeRaw : 'off';
     const modeWord = mode === null ? '' : ` 글쓰기 방식은 ${{ off: '직접 시키기예요', laptop: '노트북 자동 글쓰기예요', server: '홈페이지 자동 글쓰기예요' }[mode]}.${mode === 'laptop' && col('laptop_checked_at') === null ? ' 노트북이 예약을 확인한 적은 아직 없어요.' : ''}`;
     if (pending(ctx, 'B11')) {
-      const probe = await probeWriterRun(ctx);
+      const probe = await probeWriter(ctx);
       if (probe && !probe.ok) put(ctx, 'B11', BAD, `예약 글쓰기를 받는 서버 주소가 열려 있어요. ${probe.why}`, { fix: '예약 글쓰기를 받는 서버 주소(/api/writer/run)가 전용 열쇠(WRITER_CRON_SECRET)가 맞을 때만 일하게 고쳐 줘. 열쇠가 없거나 틀리면 401 로 답해야 해.' });
       else if (mode === 'server' && col('server_ready') !== true) put(ctx, 'B11', BAD, '홈페이지 자동 글쓰기가 켜져 있는데 수파베이스에 예약이 걸려 있지 않아요. 글이 써지지 않아요.', { fix: '홈페이지 자동 글쓰기가 켜져 있는데 준비가 안 됐대. 글쓰기 설정 스킬로 홈페이지 자동 글쓰기 예약을 다시 걸어 줘.' });
       else if (mode === 'server' && !hasRoute(ctx, '/api/writer/run')) put(ctx, 'B11', BAD, `홈페이지 자동 글쓰기가 켜져 있는데 예약을 받는 서버 주소(${R(ctx, '/api/writer/run')})가 없어요.`, { fix: '홈페이지 자동 글쓰기 예약을 받는 서버 주소가 없대. 글쓰기 설정 스킬을 다시 실행해 줘.' });
@@ -1321,7 +1321,11 @@ async function flowImage(ctx) {
     const cols = await hasCols(['cover_url', 'naver_thumbnail_url']);
     const gone = [is2xx(bucket) ? '' : 'media 보관함', cols.ok ? '' : 'posts 표의 cover_url, naver_thumbnail_url 칸'].filter(Boolean);
     if (gone.length) put(ctx, 'B14', MISSING, `표지를 담을 곳이 없어요: ${gone.join(', ')}`, { fix: `표지와 네이버 썸네일 기능에 필요한 ${gone.join(', ')}이 없어. 그림 스킬로 만들어 줘.` });
-    else put(ctx, 'B14', HUMAN, '보관함과 칸은 있어요. 그림이 붙는지는 버튼을 눌러 봐야 해요.', { steps: ['관리 화면에서 글 하나를 열고 표지 만들기 버튼을 눌러 주세요.', '표지와 네이버 썸네일 두 장이 글에 붙는지 봐 주세요.'] });
+    else {
+      const probe = await probeWriter(ctx, '/api/writer/image', '그림 만들기');
+      if (probe && !probe.ok) put(ctx, 'B14', BAD, `그림 만들기를 받는 서버 주소가 열려 있어요. ${probe.why}`, { fix: '그림 만들기를 받는 서버 주소(/api/writer/image)가 전용 열쇠(WRITER_IMAGE_SECRET)가 맞을 때만 일하게 고쳐 줘. 열쇠가 없거나 틀리면 401 로 답해야 해.' });
+      else put(ctx, 'B14', HUMAN, `보관함과 칸은 있어요. ${probe ? '그림을 만드는 서버 주소는 열쇠 없이 부르면 거절해요. ' : ''}그림이 붙는지는 버튼을 눌러 봐야 해요.`, { steps: ['관리 화면에서 글 하나를 열고 표지 만들기 버튼을 눌러 주세요.', '표지와 네이버 썸네일 두 장이 글에 붙는지 봐 주세요.'] });
+    }
   }
   if (pending(ctx, 'B15')) {
     const cols = await hasCols(['naver_url', 'naver_posted_at']);
