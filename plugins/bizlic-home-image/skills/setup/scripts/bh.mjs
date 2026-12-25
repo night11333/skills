@@ -29,6 +29,9 @@
 //   writer-check <폴더> <초안.md>       저장하지 않고 자동 검사만 한다. 걸린 것이 있으면 끝나는 번호가 4 다
 //   writer-save <폴더> <초안.md> [--topic <번호>] [--post <글 번호>]  초안을 자동 검사한 뒤 저장한다. --post 는 숨긴 글을 고친 내용으로 바꾼다
 //   writer-open <폴더> [글 번호]        숨긴 글을 고칠 수 있게 파일로 꺼낸다. 번호가 없으면 숨긴 글 목록을 보여 준다
+//   image-key <폴더>                    노트북이 홈페이지의 그림 만들기를 부를 때 쓰는 전용 열쇠를 만든다(값은 보여 주지 않는다)
+//   writer-image <폴더> <글 번호> [--text]  홈페이지에 그 글의 표지와 썸네일을 만들게 한다. 있는 그림은 두고 빈 칸만 채운다. --text 는 썸네일 글자만 다시 얹는다
+//   writer-image <폴더> --missing       그림이 빠진 새 글 한 편을 찾아 그림을 만든다(일꾼이 부른다)
 //   writer-unfixed <폴더> [review|drop]  고치지 못한 내용이 있을 때 할 일을 보거나 바꾼다(review: 내가 확인, drop: 빼고 올리기)
 //   check <폴더> ..., restore <폴더> ...  점검과 되돌리기. bh-check.mjs 가 맡는다
 // --dry 를 붙이면 밖으로 요청을 보내지 않고 파일도 고치지 않는다. 보낼 요청만 보여 준다.
@@ -70,7 +73,7 @@ const DRY = flags.has('--dry')
 const JSON_OUT = flags.has('--json')
 const cmd = positional[0]
 
-const COMMAND_NAMES = 'scan|state|features|gitignore|github|vercel|supabase|sql|schema|signup-off|admin-user|admin-user-clean|secret|secret-push|inquiry-open|import-content|backup|writer-seed|writer-next|writer-note|writer-release|writer-alert|writer-open|writer-check|writer-save|writer-unfixed|writer-mode|writer-cron|check|restore'
+const COMMAND_NAMES = 'scan|state|features|gitignore|github|vercel|supabase|sql|schema|signup-off|admin-user|admin-user-clean|secret|secret-push|inquiry-open|import-content|backup|writer-seed|writer-next|writer-note|writer-release|writer-alert|writer-open|writer-check|writer-save|writer-unfixed|writer-image|image-key|writer-mode|writer-cron|check|restore'
 const USAGE = `쓰는 법: node bh.mjs <${COMMAND_NAMES}> <홈페이지 폴더> [값] [--dry] [--json]`
 
 // 정해진 이름. references/contract.md 와 같아야 한다.
@@ -352,7 +355,7 @@ function makeHeaders(h) {
   return o
 }
 
-async function http(service, method, url, { token, body, headers = {}, raw, fake, ok = [], retry } = {}) {
+async function http(service, method, url, { token, body, headers = {}, raw, fake, ok = [], retry, timeout } = {}) {
   if (DRY) {
     log(`[dry] ${service} ${method} ${url}${raw ? ` <${raw.label}>` : showBody(body)}`)
     return { status: 200, data: typeof fake === 'function' ? fake() : fake, headers: makeHeaders() }
@@ -369,7 +372,7 @@ async function http(service, method, url, { token, body, headers = {}, raw, fake
   let res
   for (let n = 1; ; n++) {
     try {
-      res = await fetch(url, { method, headers: h, body: payload, signal: AbortSignal.timeout(raw ? 300000 : 120000) })
+      res = await fetch(url, { method, headers: h, body: payload, signal: AbortSignal.timeout(timeout ?? (raw ? 300000 : 120000)) })
     } catch (e) {
       if (n < tries) {
         await sleep(1500 * n)
@@ -1067,7 +1070,7 @@ async function vercel(project) {
   const publicVars = publicNames.filter((k) => !risky.includes(k)).map((key) => ({ key, value: local[key], type: 'encrypted', target }))
   if (DRY && !publicVars.length) publicVars.push({ key: 'NEXT_PUBLIC_SUPABASE_URL', value: '<값>', type: 'encrypted', target })
   const secretVars = []
-  for (const [key, from] of [['SUPABASE_SECRET_KEY', local], ['WRITER_CRON_SECRET', local], ...Object.keys(SECRET_KINDS).map((k) => [k, dotenv])]) if (keyState(from, key) === 'ok') secretVars.push({ key, value: from[key], type: 'sensitive', target })
+  for (const [key, from] of [['SUPABASE_SECRET_KEY', local], ['WRITER_CRON_SECRET', local], ['WRITER_IMAGE_SECRET', local], ...Object.keys(SECRET_KINDS).map((k) => [k, dotenv])]) if (keyState(from, key) === 'ok') secretVars.push({ key, value: from[key], type: 'sensitive', target })
   const envUrl = withScope(`/v10/projects/${proj.id}/env?upsert=true`)
   if (publicVars.length) await vcApi(env, 'POST', envUrl, { body: publicVars })
   if (secretVars.length) {
@@ -2158,7 +2161,7 @@ function inspectDraft({ data, body }, settings) {
   const metaTitle = String(data.meta_title ?? '').trim()
   const metaDesc = String(data.meta_description ?? '').trim()
   const sources = [...new Set((Array.isArray(data.sources) ? data.sources.join(' ') : String(data.sources ?? '')).match(/https?:\/\/[^\s,\])>"']+/g) ?? [])]
-  const everything = [title, data.summary, body, metaTitle, metaDesc].filter(Boolean).join('\n')
+  const everything = [title, data.summary, body, metaTitle, metaDesc, data.thumb_keyword, data.thumb_hook, data.thumb_tag].filter(Boolean).join('\n')
   const fixed = sentences(data.fixed)
   const removed = sentences(data.removed)
   const polished = sentences(data.polished)
@@ -2197,6 +2200,16 @@ function inspectDraft({ data, body }, settings) {
   const dashes = countAll(everything, EM_DASH)
   if (dashes) findings.push(`긴 줄표 문자(U+2014)가 ${dashes}번 나와요. 쉼표나 마침표로 바꿔 주세요.`)
   return { title, metaTitle, metaDesc, sources, findings, passed, fixed, removed, polished, unsure, hold, clean: !findings.length && !unsure.length && !hold }
+}
+
+/** 썸네일에 얹을 글자와 그림에 그릴 장면. 초안에 없으면 null */
+function imageBrief(data) {
+  const brief = {}
+  for (const [key, name] of [['keyword', 'thumb_keyword'], ['hook', 'thumb_hook'], ['tag', 'thumb_tag'], ['scene', 'image_scene']]) {
+    const v = String(data[name] ?? '').replace(/\s+/g, ' ').trim()
+    if (v) brief[key] = v
+  }
+  return Object.keys(brief).length ? brief : null
 }
 
 /** 글의 '확인할 것'에 적을 말 */
@@ -2253,7 +2266,7 @@ async function writerOpen(project, rest_) {
   const line = (k, v) => (v === null || v === undefined || v === '' ? [] : [`${k}: ${String(v).replace(/\s*\n\s*/g, ' ')}`])
   const notes = String(p.review_notes ?? '')
   const sources = [...new Set(notes.match(/https?:\/\/[^\s,\])>"']+/g) ?? [])]
-  const text = ['---', ...line('title', p.title), ...line('summary', p.summary), ...line('category', p.category), ...line('keywords', toList(p.keywords).join(', ')), ...line('meta_title', p.meta_title), ...line('meta_description', p.meta_description), ...(sources.length ? ['sources:', ...sources.map((x) => `  - ${x}`)] : []), '---', '', p.body ?? '', ''].join('\n')
+  const text = ['---', ...line('title', p.title), ...line('summary', p.summary), ...line('category', p.category), ...line('keywords', toList(p.keywords).join(', ')), ...line('meta_title', p.meta_title), ...line('meta_description', p.meta_description), ...line('thumb_keyword', p.image_brief?.keyword), ...line('thumb_hook', p.image_brief?.hook), ...line('thumb_tag', p.image_brief?.tag), ...line('image_scene', p.image_brief?.scene), ...(sources.length ? ['sources:', ...sources.map((x) => `  - ${x}`)] : []), '---', '', p.body ?? '', ''].join('\n')
   const dir = join(project, '.bizlic-home', 'drafts')
   const file = join(dir, `post-${id}.md`)
   if (!DRY) {
@@ -2280,6 +2293,94 @@ async function writerUnfixed(project, rest_) {
   if (want === 'drop' && settings.auto_publish !== true) log('노트북에서 쓴 글은 자동 공개가 꺼져 있어서, 빼고 난 글도 초안으로 저장돼요. 바로 올리려면 관리 화면의 글쓰기 설정에서 자동 공개를 켜요.')
 }
 
+// ---------------------------------------------------------------------------
+// image-key, writer-image: 그림 만들기. 그림은 홈페이지 서버가 만들고(contract.md 10장) 여기서는 부르기만 한다
+// ---------------------------------------------------------------------------
+
+const SITE_TEST = testBase('BH_SITE', '')
+const IMAGE_WAIT_MS = 240000 // 그림을 한 번 다시 그려도 끝나는 시간
+const IMAGE_TRIES = 3 // 같은 글을 되풀이해 그리지 않게 한다
+const IMAGE_WORD = {
+  made: '표지와 네이버 썸네일을 만들었어요.',
+  plain: '색 바탕에 제목을 얹은 그림을 만들었어요.',
+  text: '썸네일의 글자를 새로 얹었어요.',
+  exists: '그림이 이미 있어요. 그대로 두었어요.',
+  busy: '다른 곳에서 이 글의 그림을 만드는 중이에요.',
+  gone: '그 번호의 글이 없어요.',
+  failed: '그림을 만들지 못했어요.',
+  late: '그림을 만드는 데 오래 걸려 기다리지 않았어요. 관리 화면에서 그림이 붙었는지 봐 주세요.',
+  setup: '홈페이지의 그림 만들기를 부르지 못했어요.',
+}
+const imageKey = (project) => {
+  const local = readEnvFile(project, '.env.local')
+  if (keyState(local, 'WRITER_IMAGE_SECRET') !== 'ok') return null
+  remember({ WRITER_IMAGE_SECRET: local.WRITER_IMAGE_SECRET })
+  return local.WRITER_IMAGE_SECRET
+}
+/** 새 글에 그림을 저절로 만드는가. 관리 화면에서 끄면 auto_image_from 이 빈다 */
+const autoImage = (project, settings) => !!settings.auto_image_from && !!imageKey(project)
+
+/** 홈페이지 서버에 그림을 맡긴다. 돌려주는 것: { result, note }. 오류를 내지 않는다(그림 때문에 글쓰기가 멈추면 안 된다) */
+async function callImage(project, postId, mode = 'fill') {
+  const key = imageKey(project)
+  const site = SITE_TEST || siteUrl(project)
+  if (!key) return { result: 'setup', note: '그림 만들기 스킬(/bizlic-home-image:setup)을 실행하면 이어져요.' }
+  if (!SITE_TEST && !/^https:\/\//.test(site ?? '')) return { result: 'setup', note: '인터넷에 올린 홈페이지 주소가 아직 없어요.' }
+  try {
+    const r = await http('홈페이지', 'POST', `${site.replace(/\/+$/, '')}/api/writer/image`, { token: key, body: { post_id: postId, mode }, timeout: IMAGE_WAIT_MS, ok: [400, 401, 403, 404, 405, 500, 502, 503, 504], fake: { result: 'made' } })
+    if (r.status === 401 || r.status === 403) return { result: 'setup', note: '전용 열쇠가 홈페이지와 달라요. 채팅에 "홈페이지를 버셀에 다시 올려 줘"라고 보내 주세요.' }
+    if (r.status === 404 || r.status === 405) return { result: 'setup', note: '홈페이지에 그림을 만드는 주소(/api/writer/image)가 없어요. 그림 만들기 스킬을 다시 실행해 주세요.' }
+    if (r.status === 504) return { result: 'late' }
+    if (r.status !== 200 || !IMAGE_WORD[r.data?.result]) return { result: 'failed' }
+    return { result: r.data.result, note: String(r.data.note ?? '').replace(/\s+/g, ' ').slice(0, 160) }
+  } catch (e) {
+    return /TimeoutError/.test(e.message) ? { result: 'late' } : { result: 'failed', note: '홈페이지에 연결하지 못했어요.', offline: true }
+  }
+}
+const imageLine = (r) => `그림: ${IMAGE_WORD[r.result]}${r.note ? ` ${r.note}` : ''}`
+
+async function imageKeyCmd(project) {
+  if (imageKey(project)?.length >= 32) log('그림 만들기의 전용 열쇠(WRITER_IMAGE_SECRET)가 이미 있어요. 그대로 써요.')
+  else {
+    writeEnvFile(project, '.env.local', { WRITER_IMAGE_SECRET: randomBytes(32).toString('base64url') })
+    log(`${DRY ? '[dry] ' : '✅ '}그림 만들기의 전용 열쇠(WRITER_IMAGE_SECRET)를 .env.local 에 만들었어요(값은 보여 주지 않아요).`)
+  }
+  log('다음: vercel <폴더> 를 실행해 이 열쇠를 버셀에 넣고 다시 올려 주세요.')
+  markStep(project, 'image.key')
+}
+
+async function writerImage(project, rest_) {
+  const say = (o) => (JSON_OUT ? log(JSON.stringify(o)) : log(o.result === 'none' ? '그림이 빠진 새 글이 없어요.' : `${o.post}번 글. ${imageLine(o)}`))
+  if (!flags.has('--missing')) {
+    const id = rest_[0]
+    if (!/^[\w-]+$/.test(id ?? '')) fail('글 번호를 주세요. 예: node bh.mjs writer-image . 12')
+    const r = await callImage(project, id, flags.has('--text') ? 'text' : 'fill')
+    say({ post: id, ...r })
+    if (['setup', 'failed', 'gone', 'late'].includes(r.result)) process.exitCode = 4
+    return
+  }
+  const env = needKeys(project, ...LOCAL_SUPABASE)
+  const settings = await readWriterSettings(project, env)
+  if (!autoImage(project, settings)) return say({ result: 'none' })
+  // 이 기능을 켠 뒤에 AI 가 쓴 글만 본다. 예전 글과 직접 쓴 글은 버튼으로 만든다
+  const from = encodeURIComponent(new Date(settings.auto_image_from).toISOString())
+  const rows = (await rest(env, 'GET', `/rest/v1/${tableName(project, 'posts')}?select=id&source=neq.manual&created_at=gte.${from}&or=(cover_url.is.null,naver_thumbnail_url.is.null)&order=created_at.asc&limit=50`, { fake: [] })).data ?? []
+  const tries = readState(project).imageTries ?? {}
+  const kept = Object.fromEntries(rows.filter((p) => tries[p.id]).map((p) => [p.id, tries[p.id]]))
+  const stuck = rows.filter((p) => kept[p.id] >= IMAGE_TRIES).map((p) => p.id)
+  const next = rows.find((p) => !(kept[p.id] >= IMAGE_TRIES))
+  if (!next) {
+    if (Object.keys(tries).length !== Object.keys(kept).length) writeState(project, { imageTries: kept })
+    return say({ result: stuck.length ? 'failed' : 'none', post: stuck[0], ...(stuck.length ? { note: '관리 화면에서 그림 만들기를 눌러 주세요.', stuck: true } : {}) })
+  }
+  const r = await callImage(project, next.id)
+  if (r.offline) { /* 그리지 못한 것이 아니라 부르지 못한 것이다. 요금도 들지 않아 세지 않는다 */ }
+  else if (['failed', 'late'].includes(r.result)) kept[next.id] = (kept[next.id] ?? 0) + 1
+  else if (r.result !== 'setup' && r.result !== 'busy') delete kept[next.id]
+  writeState(project, { imageTries: kept })
+  say({ post: next.id, ...r })
+}
+
 async function writerSave(project, rest_) {
   const draft = readDraft(project, rest_[0], 'writer-save')
   const { data, body } = draft
@@ -2293,6 +2394,8 @@ async function writerSave(project, rest_) {
 
   const c = inspectDraft(draft, settings)
   const { title, metaTitle, metaDesc, findings } = c
+  const brief = imageKey(project) ? imageBrief(data) : null // 그림 기능을 붙인 홈페이지에만 칸이 있다
+  const pictures = autoImage(project, settings)
   const report = () => {
     log(c.clean ? '확인할 것: 없음' : `확인할 것 ${findings.length + c.unsure.length + (c.hold ? 1 : 0)}개`)
     for (const f of [...(c.hold ? [c.hold] : []), ...c.unsure, ...findings]) log(`  - ${f}`)
@@ -2303,10 +2406,20 @@ async function writerSave(project, rest_) {
   // 이미 있는 숨긴 글을 고친 내용으로 바꾼다. 공개는 하지 않고, 사람이 해 둔 공개 전 확인 표시는 지운다
   if (postId) {
     const patch = { title, body, summary: String(data.summary ?? '') || null, meta_title: metaTitle || null, meta_description: metaDesc || null, review_notes: reviewNotes(c), checks: {} }
-    const got = (await rest(env, 'PATCH', `/rest/v1/${posts}?id=eq.${encodeURIComponent(postId)}&status=eq.draft`, { body: patch, headers: { Prefer: 'return=representation' }, fake: [{ id: postId }] })).data
+    const put = (body, ok) => rest(env, 'PATCH', `/rest/v1/${posts}?id=eq.${encodeURIComponent(postId)}&status=eq.draft`, { body, ok, headers: { Prefer: 'return=representation' }, fake: [{ id: postId }] })
+    let r = await put(brief ? { ...patch, image_brief: brief } : patch, brief ? [400] : [])
+    if (r.status === 400) r = await put(patch) // 그림 칸이 아직 없는 DB
+    const got = r.data
     if (!Array.isArray(got) || !got.length) fail(`${postId}번 숨긴 글이 없어요. 공개한 글은 고치지 않아요.`)
     log(`${DRY ? '[dry] ' : '✅ '}${postId}번 글을 고친 내용으로 바꿨어요. 숨긴 글 그대로예요.`)
-    return report()
+    report()
+    // 제목이나 내용이 바뀌었으니 썸네일 글자도 맞춘다. 그림이 있으면 새로 그리지 않아 요금이 들지 않는다.
+    // 그림이 없는 글은 저절로 만드는 대상(이 기능을 켠 뒤에 AI 가 쓴 글)일 때만 만든다. 예전 글과 직접 쓴 글은 버튼으로 만든다
+    const now = got[0]
+    const drawn = now.cover_url || now.naver_thumbnail_url
+    const target = pictures && now.source && now.source !== 'manual' && Date.parse(now.created_at) >= Date.parse(settings.auto_image_from)
+    if (imageKey(project) && (drawn || target)) log(imageLine(await callImage(project, postId, 'text')))
+    return
   }
 
   // 주소 이름(slug)이 겹치지 않게
@@ -2321,6 +2434,7 @@ async function writerSave(project, rest_) {
   if (toList(data.keywords).length) row.keywords = toList(data.keywords)
   if (metaTitle) row.meta_title = metaTitle
   if (metaDesc) row.meta_description = metaDesc
+  if (brief) row.image_brief = brief
 
   // 자동 공개(노트북 쪽 설정)가 켜져 있고, 걸린 것과 확인하지 못한 내용이 남아 있지 않을 때만 공개로 넣는다.
   // 홈페이지 자동 글쓰기를 쓰는 동안 노트북에서 쓴 글은 늘 숨긴 글로 둔다(자동 공개는 방식마다 따로 정한다).
@@ -2332,10 +2446,14 @@ async function writerSave(project, rest_) {
     const future = (await rest(env, 'GET', `/rest/v1/${posts}?select=published_at&published_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=200`, { fake: [] })).data ?? []
     const when = byTask && todaySlotPassed(settings.schedule) ? null : nextPublishTime(settings.schedule, future.map((p) => p.published_at).filter(Boolean))
     row.status = 'published'
-    row.published_at = when ? isoKst(when) : new Date().toISOString()
+    // 지금 공개할 글도 그림이 먼저 붙게 5분 뒤로 적는다. 그림을 만들지 못해도 그때 공개된다
+    row.published_at = isoKst(when ?? new Date(Date.now() + (pictures ? 5 * 60000 : 0)))
   }
 
-  const made = (await rest(env, 'POST', `/rest/v1/${posts}?select=id,slug,status,published_at`, { body: row, headers: { Prefer: 'return=representation' }, fake: [{ id: '<글 번호>', slug, status: row.status, published_at: row.published_at ?? null }] })).data
+  const insert = (body, ok) => rest(env, 'POST', `/rest/v1/${posts}?select=id,slug,status,published_at`, { body, ok, headers: { Prefer: 'return=representation' }, fake: [{ id: '<글 번호>', slug, status: row.status, published_at: row.published_at ?? null }] })
+  let saved = await insert(row, brief ? [400] : [])
+  if (saved.status === 400) saved = await insert({ ...row, image_brief: undefined }) // 그림 칸이 아직 없는 DB
+  const made = saved.data
   const post = Array.isArray(made) ? made[0] : made
   if (!post?.id) fail('글을 넣었다는 답에 번호가 없어요. 관리 화면의 글 목록을 확인해 주세요.')
 
@@ -2361,6 +2479,8 @@ async function writerSave(project, rest_) {
   log(`상태: ${row.status === 'published' ? `공개(공개 시각 ${row.published_at})` : '숨김(초안)'}${row.status === 'draft' && autoPublish ? '. 자동 공개가 켜져 있지만 확인할 것이 있어 숨겨 두었어요' : ''}${row.status === 'draft' && settings.auto_publish === true && !autoPublish ? '. 홈페이지 자동 글쓰기를 쓰는 동안 노트북에서 쓴 글은 숨긴 글로 둬요' : ''}`)
   if (topicLine) log(topicLine)
   report()
+  if (pictures) log(imageLine(await callImage(project, post.id)))
+  else log(`그림: 저절로 만들지 않았어요. ${settings.auto_image_from === undefined || !imageKey(project) ? '그림 만들기 스킬(/bizlic-home-image:setup)을 실행하면 글을 쓸 때 함께 만들어요.' : '관리 화면에서 꺼 두었어요.'}`)
 }
 
 // ---------------------------------------------------------------------------
@@ -2503,6 +2623,8 @@ const COMMANDS = {
   'writer-note': writerNote,
   'writer-release': writerRelease,
   'writer-alert': writerAlert,
+  'writer-image': writerImage,
+  'image-key': imageKeyCmd,
   'writer-open': writerOpen,
   'writer-check': writerCheck,
   'writer-save': writerSave,
