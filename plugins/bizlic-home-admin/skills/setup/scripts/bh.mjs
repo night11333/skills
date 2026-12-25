@@ -2161,6 +2161,7 @@ function inspectDraft({ data, body }, settings) {
   const everything = [title, data.summary, body, metaTitle, metaDesc].filter(Boolean).join('\n')
   const fixed = sentences(data.fixed)
   const removed = sentences(data.removed)
+  const polished = sentences(data.polished)
   const unsure = [...sentences(data.unsure), ...sentences(data.notes)]
   const hold = sentences(data.hold).join(' ')
   const findings = []
@@ -2187,6 +2188,7 @@ function inspectDraft({ data, body }, settings) {
     const n = countAll(everything, w)
     if (n) findings.push(`금지 표현: '${w}' 가 ${n}번 나와요.`)
   }
+  if (removed.length && !polished.length) findings.push('다듬기: 내용을 뺀 뒤 글을 처음부터 다시 읽고 다듬은 기록(polished)이 없어요. 앞뒤가 자연스럽게 이어지는지 보고 다듬어 주세요.')
   if (!sources.length) findings.push('출처: 머리말의 sources 에 출처 주소가 하나도 없어요.')
   if (!metaTitle) findings.push('검색용 제목(meta_title)이 비어 있어요.')
   else if (chars(metaTitle) > 60) findings.push(`검색용 제목(meta_title)이 ${chars(metaTitle)}자예요. 60자까지예요.`)
@@ -2194,7 +2196,7 @@ function inspectDraft({ data, body }, settings) {
   else if (chars(metaDesc) < 80 || chars(metaDesc) > 120) findings.push(`검색용 설명(meta_description)이 ${chars(metaDesc)}자예요. 기준은 80~120자예요.`)
   const dashes = countAll(everything, EM_DASH)
   if (dashes) findings.push(`긴 줄표 문자(U+2014)가 ${dashes}번 나와요. 쉼표나 마침표로 바꿔 주세요.`)
-  return { title, metaTitle, metaDesc, sources, findings, passed, fixed, removed, unsure, hold, clean: !findings.length && !unsure.length && !hold }
+  return { title, metaTitle, metaDesc, sources, findings, passed, fixed, removed, polished, unsure, hold, clean: !findings.length && !unsure.length && !hold }
 }
 
 /** 글의 '확인할 것'에 적을 말 */
@@ -2210,6 +2212,7 @@ function reviewNotes(c) {
   part('내용을 빼서 짧아졌지만 넘어간 것', c.passed)
   part('AI 가 고친 것', c.fixed)
   part('확인하지 못해 뺀 것', c.removed)
+  part('뺀 뒤 다시 읽고 다듬은 것', c.polished)
   part('출처', c.sources)
   return notes.join('\n')
 }
