@@ -30,6 +30,7 @@ claude plugin install seo-aeo@night11333-skills
 | [keys](plugins/keys/README.md) | 깃허브·버셀·수파베이스 키를 입력 창으로 받아 `.env` 만들고 연결 확인 | `/keys:setup` |
 | [kakao-connect](plugins/kakao-connect/README.md) | 카카오톡 나에게 보내기 연결. 키를 받아 리다이렉트 URI 를 알려 주고 토큰 저장, 시험 카톡. 업무 프로그램이면 매일 아침 오늘 챙길 건수를 카톡으로 | `/kakao-connect:setup` |
 | [google-connect](plugins/google-connect/README.md) | 내 구글 캘린더와 지메일을 업무 프로그램에 연결. 대시보드에 오늘 캘린더와 받은 메일, 확인한 기록을 캘린더에 올리기, 메일 초안 넣기(보내지는 않음) | `/google-connect:setup` |
+| [telegram-connect](plugins/telegram-connect/README.md) | 내 텔레그램 봇을 만들어 업무 프로그램에 연결. 봇에게 `오늘`을 보내 챙길 것 받기, `메뉴 이름 + 내용`으로 기록 넣기, 매일 아침 알림. 봇은 주인의 방에서만 일함 | `/telegram-connect:setup` |
 | [law-mcp](plugins/law-mcp/README.md) | 법제처 MCP 연결과 법제처 OPEN API 인증값(OC) 받기 | `/law-mcp:setup` |
 | [hospital-base](plugins/hospital-base/README.md) | 병원 프로그램 바탕(아이디 로그인, 역할, 직원 명부, 병원 설정) 넣고 깃허브·수파베이스·버셀에 올리기. 병원사람들 12시간 과정 1파트 | `/hospital-base:setup` |
 | [hospital-attendance](plugins/hospital-attendance/README.md) | 근태관리(직원 엑셀, 근무표, 휴가·연차, 필수 인원, 월 근태). 따라잡기: PIN 출퇴근과 지문기 파일, 근무표 자동 작성. 2파트 | `/hospital-attendance:setup` |
@@ -59,7 +60,7 @@ claude plugin uninstall <스킬 이름>@night11333-skills
 2. `.claude-plugin/marketplace.json`의 `plugins` 목록에 한 항목을 추가한다 (`name`, `source`: `./plugins/<스킬 이름>`, `description`).
 3. 검사한다: `claude plugin validate . --strict`, `claude plugin validate ./plugins/<스킬 이름> --strict`
 4. 스킬을 고칠 때마다 그 스킬의 `plugin.json`에서 `version`을 올린다. 버전이 그대로면 이미 설치한 사람에게 바뀐 내용이 전달되지 않는다.
-5. keys·kakao-connect·law-mcp·google-connect 는 같은 공통 부품(`shared/mx_common.py`: 키 입력 창, 작업용 브라우저)을 쓴다. 원본만 고치고 `python tools/sync_common.py` 로 네 스킬에 복사한다. `--check` 를 붙이면 사본이 원본과 같은지만 본다.
+5. keys·kakao-connect·law-mcp·google-connect·telegram-connect 는 같은 공통 부품(`shared/mx_common.py`: 키 입력 창, 작업용 브라우저)을 쓴다. 원본만 고치고 `python tools/sync_common.py` 로 다섯 스킬에 복사한다. `--check` 를 붙이면 사본이 원본과 같은지만 본다.
 6. bizlic-home 스킬 다섯 개는 같은 도구와 약속 문서(`shared/bizlic-home/`)를 쓴다. 원본만 고치고 `node tools/sync_bizlic_home.mjs` 로 다섯 스킬에 복사한다. ai-connect 에는 키를 받는 도구(`bh.mjs`)만 복사된다. ai-connect 의 `vite/` 폴더(바이트 프로그램용 도구와 바탕 파일)는 복사 대상이 아니므로 그 스킬에서 직접 고친다. `--check` 를 붙이면 사본이 원본과 같은지만 본다. 이 스킬들에는 홈페이지 코드를 넣지 않는다. 만들 것의 약속, 순서, 점검 방법만 넣는다.
 7. 이 저장소는 공개 저장소다. 고객 정보·사무소 내부 자료·비밀번호처럼 공개하면 안 되는 내용이 든 스킬은 넣지 않는다.
 

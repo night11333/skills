@@ -13,11 +13,11 @@
 //   github <폴더>                깃허브 비공개 저장소 workroom 을 만들고 저장(커밋)해서 올린다(.env 는 올리지 않는다)
 //   vercel <폴더>                버셀에 올리고 주소를 알려 준다. 주소에는 이름이 들어가지 않는다(wr-글자 6개). deploy 도 같은 명령이다
 //   verify <폴더>                잠금, 새 가입, 계정, 검색 막기를 맞음/다름으로 보여 준다
-// 바깥 연결(카톡 알림, 구글 연결 스킬이 쓴다)
+// 바깥 연결(카톡 알림, 구글 연결, 텔레그램 봇 스킬이 쓴다)
 //   fn <폴더> <함수 이름>        supabase/functions/<함수 이름> 을 수파베이스에 올린다
 //   cron <폴더> <함수 이름> <HH:MM|off>   매일 그 시각(한국 시각)에 서버 함수를 부르게 한다
 //   call <폴더> <함수 이름> [JSON|@파일]  서버 함수를 지금 한 번 불러 본다
-//   tokens <폴더> <kakao|google> [--check] [--force]   .env 의 연결 값을 서버의 잠긴 표로 옮긴다. --check 는 날짜만 본다
+//   tokens <폴더> <kakao|google|telegram> [--check] [--force]   .env 의 연결 값을 서버의 잠긴 표로 옮긴다. --check 는 날짜만 본다
 //   log <폴더> [줄 수]           알림 기록을 새것부터 보여 준다
 // --dry 를 붙이면 밖으로 요청을 보내지 않고, 보낼 요청만 보여 준다.
 // 키와 비밀번호는 화면에 내지 않는다. .env 는 이름만 확인한다.
@@ -1218,7 +1218,7 @@ async function hookSecret(env, ref, create = false) {
   return rows[0].secret
 }
 
-/** 서버 함수에 함께 보내는 프로그램 정보: 메뉴와 날짜 칸, 올린 주소. 기록 내용은 넣지 않는다. */
+/** 서버 함수에 함께 보내는 프로그램 정보: 메뉴와 칸, 올린 주소. 기록 내용은 넣지 않는다. */
 async function programContext(env, ref) {
   const cfg = readConfig()
   let site = null
@@ -1228,7 +1228,8 @@ async function programContext(env, ref) {
   } catch {
     // 주소를 모르면 비워 둔다
   }
-  const menus = cfg.menus.filter((m) => m.when === 'now').map((m) => ({ key: m.key, label: m.label, dateField: m.dateField ?? null, titleField: m.titleField ?? null }))
+  const column = (c) => ({ key: c.key, label: c.label, type: c.type, required: Boolean(c.required), ...(c.options ? { options: c.options } : {}) })
+  const menus = cfg.menus.filter((m) => m.when === 'now').map((m) => ({ key: m.key, label: m.label, dateField: m.dateField ?? null, titleField: m.titleField ?? null, columns: (m.columns ?? []).map(column) }))
   return { title: cfg.title, site, menus }
 }
 
@@ -1326,12 +1327,20 @@ const TOKEN_SETS = {
     newer: null,
     again: '/google-connect:setup',
   },
+  telegram: {
+    label: '텔레그램',
+    table: 'telegram_bot',
+    need: ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID'],
+    map: { bot_token: 'TELEGRAM_BOT_TOKEN', chat_id: 'TELEGRAM_CHAT_ID', bot_username: 'TELEGRAM_BOT_USERNAME' },
+    newer: null,
+    again: '/telegram-connect:setup',
+  },
 }
 const kstStamp = (t) => (t ? `${new Date(new Date(t).getTime() + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ')}(한국 시각)` : '없음')
 
 async function tokens() {
   const set = TOKEN_SETS[rest[0]]
-  if (!set) fail('무엇의 연결 값인지 주세요. 예: node tools/workroom.mjs tokens . kakao (kakao, google 가운데 하나. --check 는 보기만 해요)')
+  if (!set) fail('무엇의 연결 값인지 주세요. 예: node tools/workroom.mjs tokens . kakao (kakao, google, telegram 가운데 하나. --check 는 보기만 해요)')
   const { env, ref } = connectSupabase()
   const table = `public.${set.table}`
   const [state] = await sql(env, ref, `select to_regclass(${q(table)}) is not null as there`, [{ there: true }])
