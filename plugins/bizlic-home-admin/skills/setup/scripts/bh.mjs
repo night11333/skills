@@ -1149,10 +1149,11 @@ async function vercel(project) {
   log(`   주소 열기: ${page.status === 200 ? '됨' : page.status === -1 ? '건너뜀(시험)' : `안 됨(${page.status}) → 1~2분 뒤 다시 열어 봐요`}`)
   if (auth) log(`   수파베이스 로그인 주소(Site URL): ${auth.site_url ?? '모름'}, 새 가입: ${auth.disable_signup ? '꺼짐' : '켜짐'}`)
   if (needAgain) log('   코드가 NEXT_PUBLIC_SITE_URL 을 읽어요. 이 값은 방금 정해졌으니 vercel 명령을 한 번 더 실행하면 주소가 화면에 반영돼요.')
+  if (ghRepo && linked) log(`   깃허브 연결: 이어짐(${ghRepo}). 깃허브에 올리면 저절로 배포돼요.`)
   if (ghRepo && !linked) {
     log(`⚠️ 버셀이 깃허브 저장소 ${ghRepo} 와 이어지지 않았어요${linkProblem ? ` (${linkProblem})` : ''}. 지금 주소는 열려요. 깃허브에 올릴 때마다 저절로 배포되게 하려면:`)
     log('   1. https://github.com/apps/vercel/installations/new 를 열어요.')
-    log(`   2. 내 계정을 고르고, 저장소 '${ghRepo.split('/')[1]}' 을 버셀이 볼 수 있게 허락해요.`)
+    log(`   2. 내 계정(${ghRepo.split('/')[0]})을 고르고 저장소를 허락해요. All repositories(전체)를 고르면 나중에 만드는 저장소도 다시 허락할 필요가 없어요. 이 저장소만 허락하려면 Only select repositories 에서 '${ghRepo.split('/')[1]}' 을 골라요. 그다음 Install(이미 설치했으면 Save)을 눌러요.`)
     log('   3. vercel 명령을 다시 실행해요.')
   }
 }

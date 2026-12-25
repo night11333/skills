@@ -6,6 +6,7 @@ PY keys.py check <폴더>                  .env 에 키 이름이 있는지 (값
 PY keys.py ask <폴더> [github vercel supabase]   키 입력 창 띄우기 (곧바로 작업 번호를 돌려줌)
 PY keys.py wait <작업 번호>              입력 창이 끝날 때까지 기다리기
 PY keys.py verify <폴더> [github vercel supabase] 키로 서비스에 붙어 보기
+PY keys.py link <폴더>                   버셀이 깃허브 저장소를 볼 수 있게 허락됐는지 확인
 PY keys.py web …                         작업용 브라우저 (mx_common.cmd_web 참고)
 """
 import os
@@ -140,6 +141,42 @@ def cmd_verify(args):
     return 0 if bad == 0 else 5
 
 
+def cmd_link(args):
+    """버셀이 깃허브 저장소를 볼 수 있는지 본다. 끝 코드: 0 허락됨, 5 허락 필요, 6 확인하지 못함."""
+    f, _ = folder_of(args)
+    env = mx.read_env(mx.env_path(f))
+    gh, vc = (env.get(SERVICES[n]["name"]) for n in ("github", "vercel"))
+    if not gh or not vc:
+        raise mx.Stop("깃허브 키와 버셀 키가 .env 에 모두 있어야 확인할 수 있어요")
+    auth = {"Authorization": f"Bearer {gh}", "Accept": "application/vnd.github+json"}
+    st, _, me = mx.http("GET", "https://api.github.com/user", auth)
+    login = me.get("login") if st == 200 and isinstance(me, dict) else None
+    if not login:
+        mx.say(f"버셀 저장소 허락: ❓ 깃허브 계정을 확인하지 못했어요 ({st})")
+        return 6
+    # 저장소가 이미 있는 계정이면 전체를 허락하기 전에 알려야 한다
+    st, _, repos = mx.http("GET", "https://api.github.com/user/repos?affiliation=owner&per_page=100", auth)
+    if st == 200 and isinstance(repos, list):
+        mx.say(f"깃허브 계정 {login} 의 저장소: {len(repos)}개{' 이상' if len(repos) == 100 else ''}")
+    else:
+        mx.say(f"깃허브 계정 {login} 의 저장소: 개수를 확인하지 못했어요")
+    st, _, spaces = mx.http("GET", "https://api.vercel.com/v1/integrations/git-namespaces?provider=github",
+                            {"Authorization": f"Bearer {vc}"})
+    if st != 200 or not isinstance(spaces, list):
+        mx.say(f"버셀 저장소 허락: ❓ 버셀에서 확인하지 못했어요 ({st})")
+        return 6
+    spaces = [s for s in spaces if isinstance(s, dict)]
+    mine = next((s for s in spaces if str(s.get("slug", "")).lower() == login.lower()), None)
+    if mine and mine.get("requireReauth") is True:
+        mx.say("버셀 저장소 허락: ❌ 버셀이 깃허브에 다시 로그인하라고 해요")
+        return 5
+    if mine and mine.get("installationId"):
+        mx.say(f"버셀 저장소 허락: ✅ 허락됨 (깃허브 계정 {login})")
+        return 0
+    mx.say(f"버셀 저장소 허락: ❌ 아직 허락하지 않았어요 (깃허브 계정 {login})")
+    return 5
+
+
 def usual_places(name):
     """PATH 에 없을 때 찾아볼, 설치 프로그램이 기본으로 두는 자리."""
     if mx.IS_WIN:
@@ -207,4 +244,4 @@ def cmd_tools(_args):
 
 if __name__ == "__main__":
     mx.run_main({"ready": mx.cmd_ready, "tools": cmd_tools, "check": cmd_check, "ask": cmd_ask, "wait": cmd_wait,
-                 "verify": cmd_verify, "web": mx.cmd_web})
+                 "verify": cmd_verify, "link": cmd_link, "web": mx.cmd_web})
