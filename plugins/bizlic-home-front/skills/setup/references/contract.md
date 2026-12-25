@@ -34,7 +34,7 @@
 | 파일 | 담는 것 | 깃허브 |
 |---|---|---|
 | `.env` | 계정 키(`GITHUB_TOKEN`, `VERCEL_TOKEN`, `SUPABASE_ACCESS_TOKEN`), 요금이 드는 키(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`), 카카오 값(`KAKAO_…`) | 올리지 않음 |
-| `.env.local` | 프로젝트 값(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`), 임시 값(`ADMIN_TEMP_PASSWORD`), 관리 화면 예약 전용 열쇠(`WRITER_CRON_SECRET`, 9장) | 올리지 않음 |
+| `.env.local` | 프로젝트 값(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`), 임시 값(`ADMIN_TEMP_PASSWORD`), 홈페이지 예약 전용 열쇠(`WRITER_CRON_SECRET`, 9장) | 올리지 않음 |
 | 버셀 환경 변수 | `.env.local` 의 프로젝트 값, `WRITER_CRON_SECRET`(있을 때), `.env` 의 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`. `bh.mjs vercel` 이 넣는다. 계정 키 세 개와 임시 값은 넣지 않는다 | |
 | `.bizlic-home/state.json` | 끝낸 단계, 고른 항목, 이름이 다른 것의 짝(`map`). 키와 고객 정보는 적지 않는다 | 올리지 않음 |
 | `.bizlic-home/backups/` | 글, 상담, 사이트 정보를 내려받은 파일 | 올리지 않음 |
@@ -159,7 +159,7 @@
 | `published_at` | 공개 시각. 앞날이면 예약 공개 |
 | `checks` | 공개 전 확인 표시(JSON) |
 | `review_notes` | 확인할 것(출처, 자신 없는 문장, 자동 검사 결과) |
-| `source` | `manual`(직접 씀), `claude-code`(노트북), `button`(글쓰기 버튼), `schedule`(관리 화면 예약, 9장) 가운데 하나 |
+| `source` | `manual`(직접 씀), `claude-code`(노트북), `button`(글쓰기 버튼), `schedule`(홈페이지 예약, 9장) 가운데 하나 |
 | `is_test` | 점검이 넣은 시험 글이면 참 |
 | `naver_url`, `naver_posted_at` | 네이버 글 주소와 올린 시각(네이버 올리기 스킬이 씀) |
 | `created_at`, `updated_at` | 만든 시각, 고친 시각 |
@@ -217,7 +217,7 @@
 | `is_admin()` | 지금 로그인한 계정이 `admins` 에 있으면 참(`boolean`). `security definer`, `stable` | `authenticated`, `service_role` |
 | `submit_inquiry(p_name text, p_phone text, p_message text, p_topic text default null, p_preferred text default null, p_consent boolean default false)` | 상담 한 건을 넣고 번호(`bigint`)를 돌려준다. `security definer` | `anon`, `authenticated`, `service_role` |
 | `purge_old_inquiries()` | 보관 기간이 지난 상담을 지우고 지운 줄 수(`integer`)를 돌려준다. `security definer` | `service_role` 만 |
-| `writer_schedule_tick()` | 관리 화면 예약의 때를 보고 홈페이지 서버를 부른다(9장). 글쓰기 설정 스킬이 더한다. `security definer` | `service_role` 만 |
+| `writer_schedule_tick()` | 홈페이지 예약의 때를 보고 홈페이지 서버를 부른다(9장). 글쓰기 설정 스킬이 더한다. `security definer` | `service_role` 만 |
 
 `submit_inquiry` 가 지킬 것:
 
@@ -284,7 +284,7 @@
 - 비밀 키용 연결은 꼭 필요한 곳에서만 쓴다: 카카오 토큰 읽고 쓰기, 알림 기록 쓰기, 보관 기간 지난 상담 지우기, 글쓰기 버튼과 그림 버튼이 결과를 저장할 때, 예약 글쓰기 기록(`writer_runs`)을 읽고 쓸 때. 쓰기 전에 관리자 확인을 먼저 한다. 예외는 둘뿐이다: 방문자의 상담 접수 뒤에 보내는 카톡 알림, 전용 열쇠가 맞은 예약 글쓰기 요청(`POST /api/writer/run`, 9장).
 - 상담 접수: 서버 동작이 공개 키 연결로 `submit_inquiry` 를 부른다. 성공하면 카톡 알림을 보낸다. 알림이 실패해도 상담 접수는 성공으로 답하고, 실패는 `notify_log` 에 남긴다.
 - 요금이 드는 버튼(글쓰기, 그림 만들기)은 관리자만 누를 수 있고, `usage_log` 를 세어 하루 횟수를 넘으면 거절한다.
-- 관리 화면 예약이 쓴 글은 `writer_runs` 로 따로 세고 한 달 상한(`server_monthly_limit`)을 넘으면 쓰지 않는다. 글쓰기 버튼의 하루 횟수를 깎지 않는다.
+- 홈페이지 예약이 쓴 글은 `writer_runs` 로 따로 세고 한 달 상한(`server_monthly_limit`)을 넘으면 쓰지 않는다. 글쓰기 버튼의 하루 횟수를 깎지 않는다.
 - 오류를 화면에 보여 줄 때 키, 토큰, SQL 을 내보내지 않는다.
 
 ## 8. 점검 결과의 말
@@ -307,13 +307,13 @@
 
 | 값 | 뜻 | 글을 쓰는 것 | 드는 돈 | 쓴 글 |
 |---|---|---|---|---|
-| `off` | 예약 없음(기본) | | | |
+| `off` | 직접 시키기. 예약 없음(기본) | | | |
 | `laptop` | 노트북 예약 | 사용자 노트북의 클로드 앱 예약 작업이 `/bizlic-home-writer:write` 를 부른다. 노트북과 클로드 앱이 켜져 있어야 한다 | 클로드 구독에 포함 | 숨긴 글. `auto_publish` 를 켰으면 검사를 통과한 글만 공개 |
-| `server` | 관리 화면 예약 | 수파베이스가 시각을 보고 홈페이지 서버를 부르고, 서버가 클로드 API 로 쓴다. 노트북이 꺼져 있어도 된다 | 한 편 쓸 때마다 API 요금 | 검사를 통과하면 공개(`server_auto_publish`, 기본 켜짐). 걸리면 숨긴 글 |
+| `server` | 홈페이지 예약 | 수파베이스가 시각을 보고 홈페이지 서버를 부르고, 서버가 클로드 API 로 쓴다. 노트북이 꺼져 있어도 된다 | 한 편 쓸 때마다 API 요금 | 검사를 통과하면 공개(`server_auto_publish`, 기본 켜짐). 걸리면 숨긴 글 |
 
 - 방식을 바꾸는 곳은 관리 화면의 `/admin/writer` 와 `bh.mjs writer-mode` 둘뿐이다. 둘 다 이 한 칸만 고친다. 한 칸이라서 두 방식이 함께 켜질 수 없다.
 - 이 칸이 없는 DB(예약 방식을 넣기 전에 만든 것)는 노트북 예약만 있던 때처럼 다룬다.
-- 자동 공개는 방식마다 칸이 다르다. `auto_publish` 는 노트북에서 쓴 글에만, `server_auto_publish` 는 관리 화면 예약으로 쓴 글에만 쓴다. 한쪽을 바꿔도 다른 쪽은 바뀌지 않는다. `schedule_mode` 가 `server` 인 동안 노트북에서 쓴 글은 늘 숨긴 글이다.
+- 자동 공개는 방식마다 칸이 다르다. `auto_publish` 는 노트북에서 쓴 글에만, `server_auto_publish` 는 홈페이지 예약으로 쓴 글에만 쓴다. 한쪽을 바꿔도 다른 쪽은 바뀌지 않는다. `schedule_mode` 가 `server` 인 동안 노트북에서 쓴 글은 늘 숨긴 글이다.
 - 관리 화면에서 `auto_publish` 를 켤 때 `auto_publish_set_at` 에 그 시각을 적고, 끌 때 비운다. 점검이 이 칸으로 사용자가 직접 켠 것인지 안다. 스킬과 `bh.mjs` 는 `auto_publish` 를 바꾸지 않는다.
 - 글쓰기 버튼으로 쓴 글은 어느 방식이든 늘 숨긴 글이다.
 
@@ -326,16 +326,17 @@
 | `writer_settings` | `schedule_mode` | `text not null default 'off'`. `off`, `laptop`, `server` 만 받는다. 이 칸을 더할 때 `writer_settings` 에 이미 줄이 있으면 그 줄은 `laptop` 으로 둔다(아래) |
 | | `server_ready` | `boolean not null default false`. 수파베이스에 예약이 걸렸는지. `bh.mjs writer-cron` 만 바꾼다 |
 | | `server_auto_publish` | `boolean not null default true` |
-| | `server_monthly_limit` | `integer not null default 8`. 관리 화면 예약이 한 달에 쓰는 편수의 상한 |
+| | `server_monthly_limit` | `integer not null default 8`. 홈페이지 예약이 한 달에 쓰는 편수의 상한 |
 | | `server_cost_ack_at` | `timestamptz`. 요금 안내를 보고 켠 시각 |
 | | `auto_publish_set_at` | `timestamptz`. 관리 화면에서 노트북 쪽 자동 공개를 켠 시각 |
+| | `laptop_checked_at`, `laptop_note` | `timestamptz`, `text`. 노트북 예약이 마지막으로 확인한 시각과 결과 한 줄 |
 | `writer_topics` | `claimed_at`, `claimed_by` | `timestamptz`, `text`. 쓰는 중인 주제 표시 |
 | `writer_runs`(새 표) | `id`, `run_key`, `status`, `post_id`, `published`, `model`, `input_tokens`, `output_tokens`, `detail`, `created_at`, `started_at`, `finished_at` | `run_key` 는 `text` 이고 겹치지 않는다. `status` 는 `queued`, `running`, `done`, `failed`, `skipped`(기본 `queued`). `post_id` 는 글을 지우면 비운다. `published` 는 `boolean not null default false`, 토큰 수는 `integer`, `created_at` 기본 `now()` |
 
 - 예약 방식을 넣기 전에는 노트북 예약만 있었다. 그래서 `schedule_mode` 칸을 처음 더하는 그때 `writer_settings` 에 이미 있던 줄은 `laptop` 이 되게 한다(칸이 없을 때만 기본값 `laptop` 으로 더한 뒤 기본값을 `off` 로 바꾸는 `do $$ … $$`). 손으로 만들어 둔 노트북 예약 작업이 이 파일을 넣은 뒤에도 그대로 돈다. 새로 만드는 홈페이지는 글쓰기 설정 스킬이 사용자가 고른 방식을 `bh.mjs writer-mode` 로 적는다(나중에 정하겠다고 하면 `off`). 파일을 다시 넣어도 사용자가 고른 방식을 바꾸지 않는다.
 - `posts.source` 에 정해진 값만 받는 조건(check)이 이미 걸려 있을 수 있다. 새 파일에서 `posts` 표의 check 조건 가운데 걸린 칸이 `source` 하나뿐인 것을 찾아 지우고(`pg_constraint` 의 `conkey` 를 읽는 `do $$ … $$`. 이름에 `source` 가 든 다른 칸의 조건은 건드리지 않는다), 네 값(`manual`, `claude-code`, `button`, `schedule`)을 받는 조건 하나를 다시 건다. 앞 조건은 언제나 지운다(남겨 두면 `schedule` 을 저장할 수 없다). 네 값 밖의 값이 든 글이 이미 있으면 새 조건은 걸지 않는다(있는 글을 고치지 않는다). `usage_log.kind` 는 바꾸지 않는다.
 - `writer_runs` 는 잠금 규칙을 켜고 `anon`, `authenticated` 에게 아무 권한도 주지 않는다(`kakao_tokens` 와 같다). 표를 만든 바로 뒤에 `revoke all on public.writer_runs from public, anon, authenticated` 를 꼭 적고, 번호 순서(sequence)에도 같은 `revoke` 를 적는다. 새 표에 권한이 저절로 붙는 프로젝트가 있어서, 적지 않으면 열린다. `service_role` 에게만 `grant all` 과 번호 순서 권한을 준다. 관리 화면은 관리자 확인 뒤 비밀 키 연결로 읽는다.
-- 관리 화면 예약이 쓴 글은 `writer_runs` 로만 센다. `usage_log` 의 `write` 는 글쓰기 버튼의 하루 횟수만 센다. 그림은 누가 만들든 `usage_log` 의 `image` 로 세고 하루 한도(`image_daily_limit`)를 함께 쓴다.
+- 홈페이지 예약이 쓴 글은 `writer_runs` 로만 센다. `usage_log` 의 `write` 는 글쓰기 버튼의 하루 횟수만 센다. 그림은 누가 만들든 `usage_log` 의 `image` 로 세고 하루 한도(`image_daily_limit`)를 함께 쓴다.
 
 ### 주제 잡기
 
@@ -347,12 +348,15 @@
 
 ### 노트북 예약
 
-- 클로드 앱의 예약 작업 하나가 날마다 `schedule.write_time` 에 돈다. 요일과 편수는 작업에 적지 않는다. 작업이 부른 write 스킬이 `bh.mjs writer-next <폴더> --scheduled` 로 그때의 설정을 읽어 정한다. 그래서 관리 화면에서 요일이나 편수를 바꿔도 작업을 고칠 필요가 없다.
-- 글 쓰는 시각을 바꾸면 작업의 시각도 바꿔야 한다. 관리 화면의 시각 칸 옆에 이 안내를 적는다.
-- `writer-next --scheduled` 가 `scheduled.run` 을 거짓으로 답하면(방식이 `server` 나 `off`, 글 쓰는 요일이 아님, 오늘 쓸 편수를 이미 씀) 쓰지 않고 까닭 한 줄만 남기고 끝낸다.
+- 클로드 앱의 예약 작업 하나가 **한 시간마다** 돌면서 지금 쓸 때인지 확인한다. 작업에는 요일, 시각, 편수를 적지 않는다. 작업이 부른 write 스킬이 `bh.mjs writer-next <폴더> --scheduled` 로 그때의 관리 화면 설정을 읽어 정한다. 그래서 요일, 시각, 편수, 예약 방식은 관리 화면에서만 바꾸면 된다.
+- 확인 간격의 기본은 한 시간이고 사용자가 바꿀 수 있다. 이미 사용자가 바꾼 간격은 스킬이 되돌리지 않는다. 확인할 때마다 짧은 대화 하나만큼 클로드 구독 사용량이 든다.
+- `writer-next --scheduled` 가 `scheduled.run` 을 거짓으로 답하면 쓰지 않고 까닭 한 줄만 남기고 끝낸다. 거짓인 경우: 방식이 `server` 나 `off`, 글 쓰는 요일이 아님, `write_time` 전, 오늘 쓸 편수를 이미 씀, 노트북이 잡은 주제가 50분 안에 있어 아직 쓰는 중, 오늘 시작한 횟수가 편수의 두 배에 이름(저장하지 못하는 일이 되풀이될 때).
+- `write_time` 이 지났으면 그날(한국 시각) 안에는 언제든 쓴다. 노트북을 늦게 켜도 이어서 쓴다.
+- 자동 공개를 켠 채 예약으로 쓴 글이 그날의 공개 시각(`time`)보다 늦게 끝나면 바로 공개한다.
+- `writer-next --scheduled` 는 확인할 때마다 `laptop_checked_at` 에 시각을, `laptop_note` 에 결과 한 줄을 적는다. 이 두 칸은 `bh.mjs` 만 쓴다. 관리 화면은 읽기만 하고, 설정을 저장할 때 이 칸을 함께 보내지 않는다.
 - 예약 작업의 이름(taskId)은 `bizlic-home-writer` 하나만 쓴다. 이미 있으면 새로 만들지 않고 고친다.
 
-### 관리 화면 예약
+### 홈페이지 예약
 
 부르는 길은 이렇다. `pg_cron` 이 10분마다 `public.writer_schedule_tick()` 을 부른다. 쓸 때가 되면 그 함수가 `pg_net` 으로 홈페이지의 `POST /api/writer/run` 을 부른다. 서버가 글을 쓴다. 버셀의 크론은 쓰지 않는다(무료 요금제는 하루 한 번이고 시각이 한 시간 안에서 흔들린다).
 
@@ -384,11 +388,17 @@
 
 **관리 화면(`/admin/writer` 의 예약 칸)**
 
-- 지금 방식을 보여 주고 `끔`, `노트북 예약`, `관리 화면 예약` 가운데 하나를 고르게 한다.
-- `관리 화면 예약` 은 서버에 `ANTHROPIC_API_KEY` 가 없거나 `server_ready` 가 거짓이면 고를 수 없게 하고 까닭을 적는다("클로드 API 키가 없어요", "노트북에서 글쓰기 설정 스킬을 다시 실행해 관리 화면 예약을 걸어 주세요").
+- 지금 방식을 보여 주고 아래 셋 가운데 하나를 고르게 한다. 이름과 설명을 이대로 적는다. 요일, 시각, 편수, 주제는 세 방식이 함께 쓰므로 방식을 바꿔도 다시 넣지 않는다.
+  - `노트북 예약`(추천, `laptop`): 내 노트북의 클로드가 써요. 클로드 구독에 포함돼요. 노트북과 클로드 앱이 켜져 있어야 해요.
+  - `홈페이지 예약`(`server`): 홈페이지 서버가 써요. 한 편마다 클로드 API 요금이 들어요. 노트북은 꺼져 있어도 돼요.
+  - `직접 시키기`(`off`): 예약 없이, 필요할 때 채팅이나 `글쓰기` 버튼으로 써요.
+- `홈페이지 예약` 은 서버에 `ANTHROPIC_API_KEY` 가 없거나 `server_ready` 가 거짓이면 고를 수 없게 하고 까닭을 적는다("클로드 API 키가 없어요", "노트북에서 글쓰기 설정 스킬을 다시 실행해 홈페이지 예약을 걸어 주세요").
 - 켜기 전에 확인 창을 띄운다. "한 편 쓸 때마다 클로드 API 요금이 들어요. 검사를 통과한 글은 읽지 않아도 홈페이지에 공개돼요." 광고 규정이 있는 업종(`site_info.industry` 가 `pro`)이면 "광고 규정이 있는 업종은 공개 전에 직접 읽기를 권해요. 자동 공개를 꺼 두면 초안으로만 저장돼요."를 더한다. 확인하면 `schedule_mode = 'server'` 와 `server_cost_ack_at = now()` 를 적는다.
 - 보여 주는 것: 이번 달 쓴 편수와 한 달 상한, 이번 달 쓴 토큰과 그것으로 셈한 요금(대략), 최근 실행 다섯 건(시각, 결과, 글 링크). 토큰 단가는 만들 때 클로드 API 공식 가격표에서 확인해 모델 이름 옆에 상수로 두고, 확인한 날짜를 화면에 적는다. 단가를 확인하지 못했으면 요금은 보이지 않고 토큰만 보인다. 요금을 지어내지 않는다.
-- 한 달 상한 칸과 관리 화면 예약의 자동 공개 스위치를 둔다.
-- 글 쓰는 시각(`write_time`)은 23:30 까지만 받는다(예약은 그날 안에서만 돈다).
+- 한 달 상한 칸과 홈페이지 예약의 자동 공개 스위치를 둔다.
+- 글 쓰는 시각(`write_time`)은 22:30 까지만 받는다(예약은 그날 안에서만 돌고, 노트북 예약은 한 시간마다 확인한다). 공개 시각(`time`)은 글 쓰는 시각보다 두 시간 넘게 뒤로 두기를 권하는 한 줄을 적는다.
 - 안내 두 줄을 적는다. "네이버 올리기는 노트북이 켜져 있을 때 올라가요." "법령을 다루는 글은 서버가 원문을 확인하지 못해 초안으로 남아요."
-- 노트북 예약을 골랐을 때는 두 줄을 보인다. "노트북 예약은 클로드 앱에 예약 작업이 있어야 돌아요. 없으면 노트북의 클로드에게 '글쓰기 예약 걸어 줘'라고 하면 만들어요." "글 쓰는 시각을 바꾸면 클로드 앱의 예약 작업 시각도 바꿔야 해요."
+- 노트북 예약을 골랐을 때는 두 줄을 보인다. "노트북 예약은 클로드 앱에 예약 작업이 있어야 돌아요. 없으면 노트북의 클로드에게 '글쓰기 예약 걸어 줘'라고 하면 만들어요." "노트북은 한 시간마다 확인해요. 정한 시각보다 한 시간 남짓 늦게 쓸 수 있어요."
+- 노트북 예약의 상태를 보인다: 마지막으로 확인한 시각(`laptop_checked_at`, 한국 시각)과 결과(`laptop_note`).
+  - `laptop_checked_at` 이 비었으면 "노트북이 아직 확인한 적이 없어요."를 보인다.
+  - 오늘이 글 쓰는 요일이고 `write_time` 에서 두 시간이 지났는데 그 뒤로 확인한 기록이 없으면 "노트북과 클로드 앱을 켜 주세요. 켜면 오늘 안에 이어서 써요."를 눈에 띄게 보인다.

@@ -1279,12 +1279,12 @@ async function flowWriter(ctx) {
     // 예약 방식. 칸이 없으면 예약 방식을 고르기 전의 옛 설정이다.
     const modeRaw = col('schedule_mode');
     const mode = modeRaw === undefined ? null : ['off', 'laptop', 'server'].includes(modeRaw) ? modeRaw : 'off';
-    const modeWord = mode === null ? '' : ` 예약 방식은 ${{ off: '꺼짐', laptop: '노트북 예약', server: '관리 화면 예약' }[mode]}이에요.`;
+    const modeWord = mode === null ? '' : ` 예약 방식은 ${{ off: '직접 시키기예요', laptop: '노트북 예약이에요', server: '홈페이지 예약이에요' }[mode]}.${mode === 'laptop' && col('laptop_checked_at') === null ? ' 노트북이 예약을 확인한 적은 아직 없어요.' : ''}`;
     if (pending(ctx, 'B11')) {
       const probe = await probeWriterRun(ctx);
       if (probe && !probe.ok) put(ctx, 'B11', BAD, `예약 글쓰기를 받는 서버 주소가 열려 있어요. ${probe.why}`, { fix: '예약 글쓰기를 받는 서버 주소(/api/writer/run)가 전용 열쇠(WRITER_CRON_SECRET)가 맞을 때만 일하게 고쳐 줘. 열쇠가 없거나 틀리면 401 로 답해야 해.' });
-      else if (mode === 'server' && col('server_ready') !== true) put(ctx, 'B11', BAD, '관리 화면 예약이 켜져 있는데 수파베이스에 예약이 걸려 있지 않아요. 글이 써지지 않아요.', { fix: '관리 화면 예약이 켜져 있는데 준비가 안 됐대. 글쓰기 설정 스킬로 관리 화면 예약을 다시 걸어 줘.' });
-      else if (mode === 'server' && !hasRoute(ctx, '/api/writer/run')) put(ctx, 'B11', BAD, `관리 화면 예약이 켜져 있는데 예약을 받는 서버 주소(${R(ctx, '/api/writer/run')})가 없어요.`, { fix: '관리 화면 예약을 받는 서버 주소가 없대. 글쓰기 설정 스킬을 다시 실행해 줘.' });
+      else if (mode === 'server' && col('server_ready') !== true) put(ctx, 'B11', BAD, '홈페이지 예약이 켜져 있는데 수파베이스에 예약이 걸려 있지 않아요. 글이 써지지 않아요.', { fix: '홈페이지 예약이 켜져 있는데 준비가 안 됐대. 글쓰기 설정 스킬로 홈페이지 예약을 다시 걸어 줘.' });
+      else if (mode === 'server' && !hasRoute(ctx, '/api/writer/run')) put(ctx, 'B11', BAD, `홈페이지 예약이 켜져 있는데 예약을 받는 서버 주소(${R(ctx, '/api/writer/run')})가 없어요.`, { fix: '홈페이지 예약을 받는 서버 주소가 없대. 글쓰기 설정 스킬을 다시 실행해 줘.' });
       else if (filled(col('schedule'))) put(ctx, 'B11', OK, `편성이 저장돼 있어요.${modeWord}${probe && probe.ok ? ' 예약을 받는 서버 주소는 열쇠 없이 부르면 거절해요.' : ''}`, { steps: ['관리 화면에서 요일과 편수를 바꾸고, 앞으로 7일 예정이 따라 바뀌는지 봐 주세요.'] });
       else put(ctx, 'B11', HUMAN, `편성이 아직 비어 있어요.${modeWord}`, { steps: ['관리 화면의 글쓰기 설정에서 요일, 편수, 공개 시각을 정해 주세요.', '앞으로 7일 예정이 보이는지 봐 주세요.'] });
     }
@@ -1293,7 +1293,7 @@ async function flowWriter(ctx) {
       // 켠 기록이 없으면 끄라고 하지 않고, 직접 켠 것이 맞는지 보게 한다(사용자가 켠 것을 Claude 가 끄면 안 된다).
       const auto = col('auto_publish') === true;
       const chosen = !!col('auto_publish_set_at') || ctx.state.autoPublishChosen === true;
-      const serverWord = mode === 'server' ? ` 관리 화면 예약으로 쓴 글은 검사를 통과하면 ${col('server_auto_publish') === false ? '숨긴 글로 둬요' : '공개해요(관리 화면에서 켠 설정)'}.` : '';
+      const serverWord = mode === 'server' ? ` 홈페이지 예약으로 쓴 글은 검사를 통과하면 ${col('server_auto_publish') === false ? '숨긴 글로 둬요' : '공개해요(관리 화면에서 켠 설정)'}.` : '';
       const steps = ['관리 화면에서 글쓰기 버튼을 눌러 주세요.', '쓴 글이 숨긴 글로 저장되는지 봐 주세요.'];
       if (auto && !chosen) put(ctx, 'B12', HUMAN, `노트북에서 쓴 글의 자동 공개가 켜져 있어요. 켠 기록이 없어서 직접 켠 것인지 알 수 없어요.${serverWord}`, { steps: ['관리 화면의 글쓰기 설정에서 자동 공개 스위치를 봐 주세요.', '직접 켠 것이 아니면 꺼 주세요. 직접 켠 것이면 그대로 두면 돼요.'] });
       else put(ctx, 'B12', OK, `노트북에서 쓴 글의 자동 공개는 ${auto ? '켜져 있어요(관리 화면에서 직접 고른 설정)' : '꺼져 있어요'}.${serverWord}`, { steps });

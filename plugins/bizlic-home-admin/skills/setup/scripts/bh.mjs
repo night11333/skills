@@ -21,7 +21,7 @@
 //   writer-seed <폴더> <seed.json>      글쓰기 설정과 주제를 넣는다. 이미 있는 값은 두고 빈 칸만 채운다
 //   writer-next <폴더> [--scheduled] [--peek]  다음에 쓸 주제와 설정을 JSON 으로 보여 주고 그 주제를 잡아 둔다. --scheduled 는 예약 작업이 부를 때(오늘 쓸지도 알려 준다)
 //   writer-mode <폴더> [off|laptop|server] [--ack]  예약 방식을 보거나 바꾼다. server 는 요금 안내를 확인한 뒤 --ack 를 붙인다
-//   writer-cron <폴더> status|on|off    관리 화면 예약(서버가 쓰는 예약)을 수파베이스에 걸거나 푼다
+//   writer-cron <폴더> status|on|off    홈페이지 예약(서버가 쓰는 예약)을 수파베이스에 걸거나 푼다
 //   writer-save <폴더> <초안.md> [--topic <번호>]  초안을 자동 검사한 뒤 숨긴 글로 저장한다
 //   check <폴더> ..., restore <폴더> ...  점검과 되돌리기. bh-check.mjs 가 맡는다
 // --dry 를 붙이면 밖으로 요청을 보내지 않고 파일도 고치지 않는다. 보낼 요청만 보여 준다.
@@ -1794,8 +1794,10 @@ const isEmptyValue = (v) => v === null || v === undefined || (typeof v === 'stri
 const sqlQuote = (v) => `'${String(v).replace(/'/g, "''")}'`
 /** 예약 방식. 칸이 아직 없는 옛 DB 는 legacy(노트북 예약만 있던 때처럼 요일만 본다) */
 const scheduleMode = (settings) => (settings?.schedule_mode === undefined ? 'legacy' : ['off', 'laptop', 'server'].includes(settings.schedule_mode) ? settings.schedule_mode : 'off')
-const MODE_WORD = { legacy: '노트북 예약(옛 설정)', off: '꺼짐', laptop: '노트북 예약', server: '관리 화면 예약(서버가 씀)' }
+const MODE_WORD = { legacy: '노트북 예약(옛 설정)', off: '직접 시키기(예약 없음)', laptop: '노트북 예약', server: '홈페이지 예약(서버가 씀)' }
 const CLAIM_MINUTES = 30
+/** 노트북이 주제를 잡은 지 이 시간이 안 됐으면 아직 쓰는 중으로 본다. 한 시간마다 확인하는 예약 작업이 쓰는 도중에 한 편을 더 시작하지 않게 한다 */
+const BUSY_MINUTES = 50
 const CRON_JOB = 'bh-writer-tick'
 
 async function writerSeed(project, rest_) {
@@ -1860,21 +1862,51 @@ async function readWriterSettings(project, env) {
   return rows[0]
 }
 
-/** 예약 작업이 불렀을 때 오늘 쓸지 정한다. 방식이 노트북일 때만, 글 쓰는 요일에만, 오늘 남은 편수만큼 */
+const kstDate = () => new Date(Date.now() + KST).toISOString().slice(0, 10)
+/** "08:30" 을 분으로. 읽을 수 없으면 null */
+function clockMinutes(v) {
+  const m = String(v ?? '').match(/^(\d{1,2}):(\d{2})/)
+  return !m || Number(m[1]) > 23 || Number(m[2]) > 59 ? null : Number(m[1]) * 60 + Number(m[2])
+}
+const kstMinutes = () => {
+  const k = new Date(Date.now() + KST)
+  return k.getUTCHours() * 60 + k.getUTCMinutes()
+}
+
+/** 노트북 예약이 확인한 시각과 결과를 관리 화면이 볼 수 있게 적는다. 적지 못해도 글쓰기는 멈추지 않는다 */
+async function noteLaptop(project, env, settings, note) {
+  if (settings.laptop_checked_at === undefined) return // 칸이 아직 없는 DB
+  try {
+    await rest(env, 'PATCH', `/rest/v1/${tableName(project, 'writer_settings')}?id=eq.1`, { body: { laptop_checked_at: new Date().toISOString(), laptop_note: note }, headers: { Prefer: 'return=minimal' }, ok: [400, 404] })
+  } catch {
+    /* 기록은 덤이다 */
+  }
+}
+
+/** 예약 작업이 불렀을 때 지금 쓸지 정한다. 예약 작업은 한 시간마다 돌고, 방식, 요일, 시각, 편수는 모두 관리 화면의 값을 읽는다 */
 async function scheduledPlan(project, env, settings) {
   const mode = scheduleMode(settings)
-  if (mode === 'server') return { run: false, count: 0, reason: '관리 화면 예약이 켜져 있어요. 글은 서버가 써요. 노트북 예약은 쓰지 않고 끝내요.' }
-  if (mode === 'off') return { run: false, count: 0, reason: '예약이 꺼져 있어요. 관리 화면의 글쓰기 설정에서 예약 방식을 고르면 돌아요.' }
+  if (mode === 'server') return { run: false, count: 0, reason: '홈페이지 예약이 켜져 있어요. 글은 서버가 써요. 노트북 예약은 쓰지 않고 끝내요.' }
+  if (mode === 'off') return { run: false, count: 0, reason: '예약 없이 직접 시키는 방식이에요. 관리 화면의 글쓰기 설정에서 노트북 예약을 고르면 돌아요.' }
   const sch = parseSchedule(settings.schedule)
   const days = scheduleDays(sch)
   if (!days.size) return { run: false, count: 0, reason: '편성에 글 쓰는 요일이 없어요. 관리 화면의 글쓰기 설정에서 요일을 정해 주세요.' }
   const k = new Date(Date.now() + KST)
   if (!days.has(k.getUTCDay())) return { run: false, count: 0, reason: '오늘은 글 쓰는 요일이 아니에요.' }
+  // 글 쓰는 시각이 지났을 때만 쓴다. 노트북을 늦게 켜도 그날 안이면 쓴다. 옛 DB(legacy)는 예약 작업의 시각이 곧 쓰는 시각이라 보지 않는다
+  const at = clockMinutes(sch?.write_time)
+  if (mode === 'laptop' && at !== null && kstMinutes() < at) return { run: false, count: 0, reason: `아직 글 쓰는 시각(${sch.write_time})이 아니에요.` }
   const count = Math.min(3, Math.max(1, parseInt(sch?.count, 10) || 1))
   const dayStart = new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - KST).toISOString().replace(/\.\d+Z$/, 'Z')
   const done = (await rest(env, 'GET', `/rest/v1/${tableName(project, 'posts')}?select=id&source=eq.claude-code&created_at=gte.${encodeURIComponent(dayStart)}&limit=10`, { fake: [] })).data ?? []
   const left = Math.max(0, count - done.length)
   if (!left) return { run: false, count: 0, reason: `오늘 쓸 ${count}편을 노트북이 이미 썼어요.` }
+  const since = new Date(Date.now() - BUSY_MINUTES * 60000).toISOString().replace(/\.\d+Z$/, 'Z')
+  const busy = await rest(env, 'GET', `/rest/v1/${tableName(project, 'writer_topics')}?select=id&used_at=is.null&claimed_by=eq.laptop&claimed_at=gt.${encodeURIComponent(since)}&limit=1`, { ok: [400, 404], fake: [] })
+  if (Array.isArray(busy.data) && busy.data.length) return { run: false, count: 0, reason: '노트북이 지금 다른 대화에서 글을 쓰는 중이에요.' }
+  // 저장하지 못하고 끝나는 일이 되풀이될 때 하루 종일 다시 쓰지 않게 막는다
+  const tries = readState(project).laptopTries
+  if (tries?.date === kstDate() && tries.n >= count * 2) return { run: false, count: 0, reason: `오늘 ${tries.n}번 시작했지만 다 저장하지 못했어요. 오늘은 더 시작하지 않아요. 클로드 앱의 실행 기록을 봐 주세요.` }
   return { run: true, count: left, reason: '' }
 }
 
@@ -1912,6 +1944,13 @@ async function writerNext(project) {
     const got = await claimTopic(project, env, ordered)
     topic = got.topic
     out.topic_claim = got.claim === 'claimed' ? `이 주제를 ${CLAIM_MINUTES}분 동안 잡아 두었어요` : got.claim === 'busy' ? '남은 주제를 다른 곳에서 쓰는 중이에요. 잠시 뒤 다시 해 주세요' : '잡아 두는 칸이 없는 옛 설정이에요(글쓰기 설정 스킬을 다시 실행하면 생겨요)'
+  }
+  if (out.scheduled && !flags.has('--peek')) {
+    if (out.scheduled.run && topic) {
+      const tries = readState(project).laptopTries
+      writeState(project, { laptopTries: { date: kstDate(), n: (tries?.date === kstDate() ? tries.n : 0) + 1 }, laptopRun: { date: kstDate(), topic: String(topic.id) } })
+    }
+    await noteLaptop(project, env, settings, !out.scheduled.run ? out.scheduled.reason : topic ? '글을 쓰기 시작했어요.' : all.length ? '남은 주제를 다른 곳에서 쓰는 중이에요.' : '쓸 주제가 없어요. 주제를 더해 주세요.')
   }
   Object.assign(out, { settings, topic, topics_left: all.length, recent_titles: recent.map((p) => p.title) })
   log(JSON.stringify(out, null, 2))
@@ -1978,6 +2017,14 @@ function nextPublishTime(schedule, taken = [], now = new Date()) {
     return real
   }
   return null
+}
+
+/** 오늘이 글 쓰는 요일이고, 오늘의 공개 시각이 이미 지났는가. 공개 시각이 글 쓰는 시각보다 이르면(다음 날 공개) 아니다 */
+function todaySlotPassed(schedule) {
+  const s = parseSchedule(schedule)
+  const time = clockMinutes(s?.time ?? s?.publish_time ?? s?.at)
+  if (time === null || !scheduleDays(s).has(new Date(Date.now() + KST).getUTCDay())) return false
+  return (clockMinutes(s.write_time) ?? 0) <= time && kstMinutes() >= time
 }
 
 function countAll(text, word) {
@@ -2051,11 +2098,14 @@ async function writerSave(project, rest_) {
   if (metaDesc) row.meta_description = metaDesc
 
   // 자동 공개(노트북 쪽 설정)가 켜져 있고 검사에서 걸린 것이 없을 때만 공개로 넣는다.
-  // 관리 화면 예약을 쓰는 동안 노트북에서 쓴 글은 늘 숨긴 글로 둔다(자동 공개는 방식마다 따로 정한다).
+  // 홈페이지 예약을 쓰는 동안 노트북에서 쓴 글은 늘 숨긴 글로 둔다(자동 공개는 방식마다 따로 정한다).
   const autoPublish = settings.auto_publish === true && scheduleMode(settings) !== 'server'
+  // 예약으로 쓴 글이 오늘의 공개 시각보다 늦게 끝났으면 다음 회차까지 미루지 않고 지금 공개한다(홈페이지 예약과 같다).
+  const lap = readState(project).laptopRun
+  const byTask = !!lap && lap.date === kstDate() && String(topicId ?? '') === lap.topic
   if (autoPublish && findings.length === 0) {
     const future = (await rest(env, 'GET', `/rest/v1/${posts}?select=published_at&published_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=200`, { fake: [] })).data ?? []
-    const when = nextPublishTime(settings.schedule, future.map((p) => p.published_at).filter(Boolean))
+    const when = byTask && todaySlotPassed(settings.schedule) ? null : nextPublishTime(settings.schedule, future.map((p) => p.published_at).filter(Boolean))
     row.status = 'published'
     row.published_at = when ? isoKst(when) : new Date().toISOString()
   }
@@ -2063,6 +2113,11 @@ async function writerSave(project, rest_) {
   const made = (await rest(env, 'POST', `/rest/v1/${posts}?select=id,slug,status,published_at`, { body: row, headers: { Prefer: 'return=representation' }, fake: [{ id: '<글 번호>', slug, status: row.status, published_at: row.published_at ?? null }] })).data
   const post = Array.isArray(made) ? made[0] : made
   if (!post?.id) fail('글을 넣었다는 답에 번호가 없어요. 관리 화면의 글 목록을 확인해 주세요.')
+
+  if (byTask) {
+    writeState(project, { laptopRun: null })
+    await noteLaptop(project, env, settings, row.status === 'published' ? '글을 써서 공개로 저장했어요.' : '글을 써서 초안으로 저장했어요.')
+  }
 
   let topicLine = ''
   if (topicId) {
@@ -2078,7 +2133,7 @@ async function writerSave(project, rest_) {
   }
 
   log(`${DRY ? '[dry] ' : '✅ '}글을 저장했어요. 번호 ${post.id}, 주소 이름 ${post.slug ?? slug}`)
-  log(`상태: ${row.status === 'published' ? `공개(공개 시각 ${row.published_at})` : '숨김(초안)'}${row.status === 'draft' && autoPublish ? '. 자동 공개가 켜져 있지만 확인할 것이 있어 숨겨 두었어요' : ''}${row.status === 'draft' && settings.auto_publish === true && !autoPublish ? '. 관리 화면 예약을 쓰는 동안 노트북에서 쓴 글은 숨긴 글로 둬요' : ''}`)
+  log(`상태: ${row.status === 'published' ? `공개(공개 시각 ${row.published_at})` : '숨김(초안)'}${row.status === 'draft' && autoPublish ? '. 자동 공개가 켜져 있지만 확인할 것이 있어 숨겨 두었어요' : ''}${row.status === 'draft' && settings.auto_publish === true && !autoPublish ? '. 홈페이지 예약을 쓰는 동안 노트북에서 쓴 글은 숨긴 글로 둬요' : ''}`)
   if (topicLine) log(topicLine)
   log(findings.length ? `확인할 것 ${findings.length}개` : '자동 검사: 걸린 것 없음')
   for (const f of findings) log(`  - ${f}`)
@@ -2088,7 +2143,7 @@ async function writerSave(project, rest_) {
 // writer-mode, writer-cron: 글쓰기 예약 방식
 // ---------------------------------------------------------------------------
 
-const COST_NOTICE = '관리 화면 예약은 한 편 쓸 때마다 클로드 API 요금이 들어요(구독과 따로예요). 검사를 통과한 글은 읽지 않아도 홈페이지에 공개돼요.'
+const COST_NOTICE = '홈페이지 예약은 한 편 쓸 때마다 클로드 API 요금이 들어요(구독과 따로예요). 검사를 통과한 글은 읽지 않아도 홈페이지에 공개돼요.'
 
 async function writerMode(project, rest_) {
   const want = rest_[0]
@@ -2098,21 +2153,22 @@ async function writerMode(project, rest_) {
   if (!want) {
     log(`예약 방식: ${MODE_WORD[mode]}`)
     if (mode === 'legacy') log('예약 방식 칸이 아직 없어요. 글쓰기 설정 스킬(/bizlic-home-writer:setup)을 다시 실행하면 생겨요.')
-    else log(`관리 화면 예약 준비: ${settings.server_ready === true ? '됨' : '안 됨'} · 자동 공개(노트북): ${settings.auto_publish === true ? '켜짐' : '꺼짐'} · 자동 공개(관리 화면 예약): ${settings.server_auto_publish === false ? '꺼짐' : '켜짐'}`)
+    else log(`홈페이지 예약 준비: ${settings.server_ready === true ? '됨' : '안 됨'} · 자동 공개(노트북): ${settings.auto_publish === true ? '켜짐' : '꺼짐'} · 자동 공개(홈페이지 예약): ${settings.server_auto_publish === false ? '꺼짐' : '켜짐'}`)
+    if (mode !== 'legacy') log(settings.laptop_checked_at === undefined ? '노트북이 확인한 기록 칸이 아직 없어요. 글쓰기 설정 스킬(/bizlic-home-writer:setup)을 다시 실행하면 생겨요.' : `노트북이 마지막으로 확인한 때: ${settings.laptop_checked_at ? `${isoKst(new Date(settings.laptop_checked_at))} · ${settings.laptop_note ?? ''}` : '아직 없음'}`)
     return
   }
   if (!['off', 'laptop', 'server'].includes(want)) fail('off, laptop, server 가운데 하나를 적어 주세요. 예: node bh.mjs writer-mode . laptop')
   if (mode === 'legacy' && !DRY) fail('예약 방식 칸(writer_settings.schedule_mode)이 아직 없어요. 글쓰기 설정 스킬의 새 SQL 파일을 먼저 넣어 주세요.')
   const body = { schedule_mode: want }
   if (want === 'server') {
-    if (settings.server_ready !== true && !DRY) fail('관리 화면 예약 준비가 아직 안 됐어요. 먼저 writer-cron <폴더> on 을 실행해 주세요.')
-    if (keyState(readEnvFile(project, '.env'), 'ANTHROPIC_API_KEY') !== 'ok' && !DRY) fail('클로드 API 키가 없어요. 관리 화면 예약은 서버가 클로드 API 로 글을 써요. secret <폴더> ANTHROPIC_API_KEY 로 키를 먼저 넣어 주세요.')
+    if (settings.server_ready !== true && !DRY) fail('홈페이지 예약 준비가 아직 안 됐어요. 먼저 writer-cron <폴더> on 을 실행해 주세요.')
+    if (keyState(readEnvFile(project, '.env'), 'ANTHROPIC_API_KEY') !== 'ok' && !DRY) fail('클로드 API 키가 없어요. 홈페이지 예약은 서버가 클로드 API 로 글을 써요. secret <폴더> ANTHROPIC_API_KEY 로 키를 먼저 넣어 주세요.')
     if (!flags.has('--ack')) fail(`${COST_NOTICE}\n사용자가 이 안내를 보고 켜겠다고 답했을 때만 --ack 를 붙여 다시 실행해 주세요.`)
     body.server_cost_ack_at = new Date().toISOString()
   }
   await rest(env, 'PATCH', `/rest/v1/${tableName(project, 'writer_settings')}?id=eq.1`, { body, headers: { Prefer: 'return=minimal' } })
   log(`${DRY ? '[dry] ' : '✅ '}예약 방식을 '${MODE_WORD[want]}'(으)로 바꿨어요.`)
-  if (want === 'laptop') log('클로드 앱의 예약 작업이 있어야 돌아요. 글 쓰는 시각을 바꾸면 예약 작업의 시각도 같이 바꿔 주세요.')
+  if (want === 'laptop') log('클로드 앱의 예약 작업(자동 글쓰기)이 한 시간마다 확인해요. 요일, 시각, 편수는 관리 화면에서만 바꾸면 돼요.')
   if (want === 'server') log('노트북의 예약 작업이 남아 있어도 글을 두 번 쓰지 않아요(예약으로 돈 노트북은 쓰지 않고 끝내요). 네이버 올리기는 노트북이 켜져 있을 때 올라가요.')
   if (want === 'off') log('예약으로는 글을 쓰지 않아요. 직접 시킨 글과 글쓰기 버튼은 그대로 돼요.')
   writeState(project, { scheduleMode: want })
@@ -2131,7 +2187,7 @@ async function writerCron(project, rest_) {
   if (act === 'status') {
     for (const n of ['pg_cron', 'pg_net', 'supabase_vault']) log(`확장 ${n}: ${n in ext ? (ext[n] ? '켜짐' : '꺼짐(켤 수 있음)') : '이 프로젝트에서 쓸 수 없음'}`)
     const settings = await readWriterSettings(project, env)
-    log(`예약 방식: ${MODE_WORD[scheduleMode(settings)]} · 관리 화면 예약 준비: ${settings.server_ready === true ? '됨' : '안 됨'}`)
+    log(`예약 방식: ${MODE_WORD[scheduleMode(settings)]} · 홈페이지 예약 준비: ${settings.server_ready === true ? '됨' : '안 됨'}`)
     if (!ext.pg_cron) return
     const job = await sbSql(env, ref, `select jobid, schedule, active from cron.job where jobname = ${sqlQuote(CRON_JOB)}`, [{ jobid: 1, schedule: '*/10 * * * *', active: true }])
     if (!Array.isArray(job) || !job.length) return log('예약 작업: 없음')
@@ -2149,7 +2205,7 @@ async function writerCron(project, rest_) {
     const body = { server_ready: false }
     if (scheduleMode(settings) === 'server') body.schedule_mode = 'off'
     await rest(env, 'PATCH', settingsPath, { body, headers: { Prefer: 'return=minimal' }, ok: [400] })
-    log(`${DRY ? '[dry] ' : '✅ '}관리 화면 예약을 풀었어요.${body.schedule_mode ? ' 예약 방식은 꺼짐으로 바꿨어요.' : ''}`)
+    log(`${DRY ? '[dry] ' : '✅ '}홈페이지 예약을 풀었어요.${body.schedule_mode ? ' 예약 방식은 꺼짐으로 바꿨어요.' : ''}`)
     return
   }
 
@@ -2157,7 +2213,7 @@ async function writerCron(project, rest_) {
   const site = siteUrl(project)
   if ((!site || !/^https:\/\//.test(site) || /\/\/(localhost|127\.0\.0\.1)/.test(site)) && !DRY) fail('인터넷에 올린 홈페이지 주소가 아직 없어요. 먼저 vercel <폴더> 로 올려 주세요.')
   const missing = ['pg_cron', 'pg_net', 'supabase_vault'].filter((n) => !(n in ext))
-  if (missing.length && !DRY) fail(`이 수파베이스 프로젝트에서는 ${missing.join(', ')} 확장을 쓸 수 없어요. 관리 화면 예약은 열지 않아요. 노트북 예약을 써 주세요.`)
+  if (missing.length && !DRY) fail(`이 수파베이스 프로젝트에서는 ${missing.join(', ')} 확장을 쓸 수 없어요. 홈페이지 예약은 열지 않아요. 노트북 예약을 써 주세요.`)
   const fn = await sbSql(env, ref, "select to_regprocedure('public.writer_schedule_tick()') is not null as ok, to_regclass('public.writer_runs') is not null as runs", [{ ok: true, runs: true }])
   if (!(fn?.[0]?.ok && fn?.[0]?.runs) && !DRY) fail('예약 글쓰기의 표(writer_runs)나 함수(writer_schedule_tick)가 아직 없어요. 글쓰기 설정 스킬의 새 SQL 파일을 먼저 넣어 주세요.')
   const CREATE = { pg_net: 'create extension if not exists pg_net with schema extensions', pg_cron: 'create extension if not exists pg_cron', supabase_vault: 'create extension if not exists supabase_vault' }
@@ -2166,7 +2222,7 @@ async function writerCron(project, rest_) {
     try {
       await sbSql(env, ref, CREATE[n], [])
     } catch (e) {
-      fail(`확장 ${n} 을(를) 켜지 못했어요. 관리 화면 예약은 열지 않아요. 노트북 예약을 써 주세요. (${explain(e).slice(0, 200)})`)
+      fail(`확장 ${n} 을(를) 켜지 못했어요. 홈페이지 예약은 열지 않아요. 노트북 예약을 써 주세요. (${explain(e).slice(0, 200)})`)
     }
   }
   // 이 일에만 쓰는 열쇠. 수파베이스 비밀 키는 넘기지 않는다.
@@ -2184,7 +2240,7 @@ async function writerCron(project, rest_) {
   await sbSql(env, ref, `do $bh$ declare v_id uuid; begin ${put('bh_writer_key', key)} ${put('bh_writer_url', url)} end $bh$;`, [])
   await sbSql(env, ref, `select cron.schedule(${sqlQuote(CRON_JOB)}, '*/10 * * * *', 'select public.writer_schedule_tick()')`, [])
   await rest(env, 'PATCH', settingsPath, { body: { server_ready: true }, headers: { Prefer: 'return=minimal' } })
-  log(`${DRY ? '[dry] ' : '✅ '}관리 화면 예약을 걸었어요. 수파베이스가 10분마다 편성을 보고, 글 쓰는 시각이 되면 홈페이지 서버를 불러요.`)
+  log(`${DRY ? '[dry] ' : '✅ '}홈페이지 예약을 걸었어요. 수파베이스가 10분마다 편성을 보고, 글 쓰는 시각이 되면 홈페이지 서버를 불러요.`)
   log(`부르는 주소: ${url}`)
   log(`전용 열쇠(WRITER_CRON_SECRET): ${fresh ? '새로 만들어 .env.local 과 수파베이스 Vault 에 넣었어요' : '.env.local 에 있던 것을 Vault 에 맞췄어요'}(값은 보여 주지 않아요).`)
   log('다음: vercel <폴더> 를 실행해 이 열쇠를 버셀에 넣고 다시 올려 주세요. 그 뒤에 writer-mode <폴더> server --ack 로 켜요.')

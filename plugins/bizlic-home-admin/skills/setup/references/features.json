@@ -29,7 +29,7 @@
     { "id": "B8", "name": "서비스와 소개 내용 고치기", "kind": "optional", "stage": 2, "by": "admin", "check": "flow", "done": "관리 화면에서 고친 내용이 홈페이지에 나옴" },
     { "id": "B9", "name": "말투 설정", "kind": "must", "stage": 2, "by": "writer", "check": "flow", "done": "말투, 쓰지 않는 말, 바꿔 쓴 예를 칸마다 고치고 다음 초안에 반영됨" },
     { "id": "B10", "name": "주제 설정", "kind": "must", "stage": 2, "by": "writer", "check": "flow", "done": "분야, 주제, 우선순위, 쓰기 좋은 달을 넣고, 쓴 주제에는 글 링크가 붙음" },
-    { "id": "B11", "name": "편성 설정", "kind": "must", "stage": 2, "by": "writer", "check": "flow", "done": "요일, 편수, 공개 시각을 정하면 앞으로 7일 예정이 보임. 예약 방식(끔, 노트북 예약, 관리 화면 예약)을 고르면 지금 방식이 화면에 보임" },
+    { "id": "B11", "name": "편성 설정", "kind": "must", "stage": 2, "by": "writer", "check": "flow", "done": "요일, 시각, 편수를 정하면 앞으로 7일 예정이 보임. 예약 방식(노트북 예약, 홈페이지 예약, 직접 시키기)을 고르면 지금 방식이 화면에 보임" },
     { "id": "B12", "name": "초안 쓰기", "kind": "must", "stage": 2, "by": "writer", "check": "flow", "done": "설정대로 쓴 글이 숨긴 글로 저장됨. 자동 공개는 방식마다 따로 정하고, 노트북 쪽은 기본이 꺼짐" },
     { "id": "B13", "name": "초안 자동 검사", "kind": "must", "stage": 2, "by": "writer", "check": "flow", "done": "분량, 소제목 수, 금지 표현, 출처가 기준을 벗어나면 '확인할 것'에 나옴" },
     { "id": "B14", "name": "표지와 네이버 썸네일", "kind": "optional", "stage": 3, "by": "image", "check": "flow", "done": "버튼을 누르면 두 장이 글에 붙음. OpenAI 키가 없으면 색과 글씨만으로 만든 썸네일이 붙음" },
