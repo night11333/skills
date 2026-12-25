@@ -1,5 +1,6 @@
-"""텔레그램 봇을 연결한다. 봇 키는 입력 창으로 받고, 주인의 대화방은 여섯 자리 숫자로 확인한다.
+"""텔레그램 봇을 연결한다. 봇 만들기는 작업용 브라우저에서 대신 진행하고(telegram_web.py), 주인의 대화방은 여섯 자리 숫자로 확인한다.
 
+PY telegram.py ready                  파이썬, 플레이라이트, 브라우저가 있는지
 PY telegram.py check <폴더>           .env 의 텔레그램 값이 있는지 (값은 내지 않음)
 PY telegram.py ask <폴더>             봇 키 입력 창 (곧바로 작업 번호를 돌려줌)
 PY telegram.py wait <작업 번호>       입력 창이 끝날 때까지 기다리기
@@ -7,6 +8,15 @@ PY telegram.py me <폴더>              봇 키가 맞는지 보고 봇의 주�
 PY telegram.py code <폴더>            봇에게 보낼 여섯 자리 숫자를 만든다
 PY telegram.py pair <폴더> [초]       그 숫자가 봇에게 오기를 기다렸다가, 보낸 사람의 방을 주인의 방으로 적는다
 PY telegram.py send <폴더> [글]       주인의 방으로 메시지를 보낸다
+
+작업용 브라우저에서 대신 하기 (사람은 QR 로그인만 한다. 화면의 글은 내보내지 않는다)
+PY telegram.py tg-open <폴더>                  텔레그램 웹을 연다
+PY telegram.py tg-login <폴더> [초]            로그인이 끝나기를 기다린다
+PY telegram.py tg-newbot <폴더> <아이디> <이름>  BotFather 에 /newbot, 이름, 아이디를 보내고 봇 키를 .env 에 적는다
+PY telegram.py tg-username <폴더> <아이디>      아이디가 안 됐을 때 다른 아이디를 보낸다
+PY telegram.py tg-code <폴더>                  내 봇과의 대화에서 시작을 누르고 확인 숫자를 보낸다
+PY telegram.py tg-logout <폴더>                작업용 브라우저의 텔레그램 로그인을 끝낸다
+끝 번호: 0 됨, 4 아직 안 됨, 6 아이디를 이미 누가 씀, 7 쓸 수 없는 아이디, 8 화면이 예상과 다름(직접 하는 순서로)
 """
 import hashlib
 import json
@@ -208,5 +218,6 @@ def cmd_send(args):
 
 
 if __name__ == "__main__":
-    mx.run_main({"check": cmd_check, "ask": cmd_ask, "wait": cmd_wait, "me": cmd_me,
-                 "code": cmd_code, "pair": cmd_pair, "send": cmd_send})
+    import telegram_web
+    mx.run_main({"ready": mx.cmd_ready, "check": cmd_check, "ask": cmd_ask, "wait": cmd_wait, "me": cmd_me,
+                 "code": cmd_code, "pair": cmd_pair, "send": cmd_send, **telegram_web.HANDLERS})
