@@ -14,6 +14,7 @@ TARGETS = [
     ROOT / "plugins" / "keys" / "skills" / "setup" / "scripts",
     ROOT / "plugins" / "kakao-connect" / "skills" / "setup" / "scripts",
     ROOT / "plugins" / "law-mcp" / "skills" / "setup" / "scripts",
+    ROOT / "plugins" / "google-connect" / "skills" / "setup" / "scripts",
 ]
 
 

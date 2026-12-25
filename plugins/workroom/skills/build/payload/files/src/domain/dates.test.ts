@@ -1,6 +1,6 @@
 // 날짜 계산 시험: 한국 시간의 오늘, 날짜 꼴 검사, 날짜 더하기와 빼기
 import { describe, expect, it } from 'vitest'
-import { addDays, dateKo, dayGap, diffDays, isDateText, kstDateOf, todayKST } from './dates'
+import { addDays, dateKo, dayGap, diffDays, isDateText, kstDateOf, timeKo, todayKST } from './dates'
 
 describe('한국 시간의 오늘', () => {
   it('UTC 14:59 까지는 같은 날, 15:00 부터는 다음 날이다', () => {
@@ -14,6 +14,18 @@ describe('한국 시간의 오늘', () => {
     expect(kstDateOf('2026-01-06T08:00:00+09:00')).toBe('2026-01-06')
     expect(kstDateOf('엉뚱한 값')).toBe('')
     expect(kstDateOf(null)).toBe('')
+  })
+
+  it('시각 글자를 한국 시간의 오전·오후 시각으로 바꾼다', () => {
+    expect(timeKo('2026-12-29T14:05:00+09:00')).toBe('오후 2:05')
+    expect(timeKo('2026-12-29T09:00:00+09:00')).toBe('오전 9:00')
+    expect(timeKo('2026-12-29T00:30:00+09:00')).toBe('오전 12:30')
+    expect(timeKo('2026-12-29T12:00:00+09:00')).toBe('오후 12:00')
+    expect(timeKo('2026-12-29T23:59:00+09:00')).toBe('오후 11:59')
+    // 다른 시간대로 적힌 시각도 한국 시간으로 읽는다.
+    expect(timeKo('2026-12-29T05:05:00Z')).toBe('오후 2:05')
+    expect(timeKo('엉뚱한 값')).toBe('')
+    expect(timeKo(null)).toBe('')
   })
 })
 

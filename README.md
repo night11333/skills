@@ -28,7 +28,8 @@ claude plugin install seo-aeo@night11333-skills
 | [naver-blog](plugins/naver-blog/README.md) | 홈페이지(Next.js + 수파베이스)에 공개한 블로그 글을 네이버 블로그에 올리기. 원문과 비교해 같을 때만 발행 | `/naver-blog:setup 홈페이지주소` |
 | [prepare](plugins/prepare/README.md) | 작업 폴더 만들기. 위치·이름·권한 모드·CLAUDE.md 를 물어 폴더와 설정 파일을 만듦 | `/prepare:setup` |
 | [keys](plugins/keys/README.md) | 깃허브·버셀·수파베이스 키를 입력 창으로 받아 `.env` 만들고 연결 확인 | `/keys:setup` |
-| [kakao-connect](plugins/kakao-connect/README.md) | 카카오톡 나에게 보내기 연결. 키를 받아 리다이렉트 URI 를 알려 주고 토큰 저장, 시험 카톡 | `/kakao-connect:setup` |
+| [kakao-connect](plugins/kakao-connect/README.md) | 카카오톡 나에게 보내기 연결. 키를 받아 리다이렉트 URI 를 알려 주고 토큰 저장, 시험 카톡. 업무 프로그램이면 매일 아침 오늘 챙길 건수를 카톡으로 | `/kakao-connect:setup` |
+| [google-connect](plugins/google-connect/README.md) | 내 구글 캘린더와 지메일을 업무 프로그램에 연결. 대시보드에 오늘 캘린더와 받은 메일, 확인한 기록을 캘린더에 올리기, 메일 초안 넣기(보내지는 않음) | `/google-connect:setup` |
 | [law-mcp](plugins/law-mcp/README.md) | 법제처 MCP 연결과 법제처 OPEN API 인증값(OC) 받기 | `/law-mcp:setup` |
 | [hospital-base](plugins/hospital-base/README.md) | 병원 프로그램 바탕(아이디 로그인, 역할, 직원 명부, 병원 설정) 넣고 깃허브·수파베이스·버셀에 올리기. 병원사람들 12시간 과정 1파트 | `/hospital-base:setup` |
 | [hospital-attendance](plugins/hospital-attendance/README.md) | 근태관리(직원 엑셀, 근무표, 휴가·연차, 필수 인원, 월 근태). 따라잡기: PIN 출퇴근과 지문기 파일, 근무표 자동 작성. 2파트 | `/hospital-attendance:setup` |
@@ -39,7 +40,7 @@ claude plugin install seo-aeo@night11333-skills
 | [bizlic-home-writer](plugins/bizlic-home-writer/README.md) | 관리 화면에 글쓰기 설정(말투, 주제, 편성, 글쓰기 방식)과 글쓰기 버튼 만들기. 정한 일정대로 글을 쓰는 곳은 노트북과 홈페이지 가운데 고르기. 설정대로 초안 쓰기. 2차시 | `/bizlic-home-writer:setup` · `/bizlic-home-writer:write` |
 | [bizlic-home-image](plugins/bizlic-home-image/README.md) | 글의 표지 그림과 네이버 썸네일 만들기. 글자 없는 그림 한 장만 OpenAI 로 그리고 글자는 코드가 얹음. 글을 쓰면 저절로 붙음. 3차시 | `/bizlic-home-image:setup` |
 | [ai-connect](plugins/ai-connect/README.md) | 내가 만든 프로그램이나 홈페이지에 AI 연결하기. 클로드, ChatGPT, 제미나이 가운데 골라 키를 받고 첫 기능까지 만듦 | `/ai-connect:setup` |
-| [workroom](plugins/workroom/README.md) | 내 일에서 AI 를 적용할 곳을 찾는 인터뷰와, 그 지도대로 나 혼자 쓰는 업무 프로그램의 바탕(로그인, 대시보드, 첫 메뉴, 말로 넣는 길)을 만드는 스킬. 미니AX 바이브 코딩 4시간 과정 | `/workroom:interview`, `/workroom:build` |
+| [workroom](plugins/workroom/README.md) | 내 일에서 AI 를 적용할 곳을 찾는 인터뷰와, 그 지도대로 나 혼자 쓰는 업무 프로그램의 바탕(로그인, 대시보드, 첫 메뉴, 말로 넣는 길)을 만드는 스킬. 왕초보 워킹툴 제작과정 | `/workroom:interview`, `/workroom:build` |
 | [hospital-reviews](plugins/hospital-reviews/README.md) | 후기관리(후기 넣기, 번호 가리기, 분류, 시술·시간대 뽑기, 모아 보기)와 후기 수집기. 4파트 | `/hospital-reviews:setup` |
 
 ## 업데이트·삭제
@@ -58,7 +59,7 @@ claude plugin uninstall <스킬 이름>@night11333-skills
 2. `.claude-plugin/marketplace.json`의 `plugins` 목록에 한 항목을 추가한다 (`name`, `source`: `./plugins/<스킬 이름>`, `description`).
 3. 검사한다: `claude plugin validate . --strict`, `claude plugin validate ./plugins/<스킬 이름> --strict`
 4. 스킬을 고칠 때마다 그 스킬의 `plugin.json`에서 `version`을 올린다. 버전이 그대로면 이미 설치한 사람에게 바뀐 내용이 전달되지 않는다.
-5. keys·kakao-connect·law-mcp 는 같은 공통 부품(`shared/mx_common.py`: 키 입력 창, 작업용 브라우저)을 쓴다. 원본만 고치고 `python tools/sync_common.py` 로 세 스킬에 복사한다. `--check` 를 붙이면 사본이 원본과 같은지만 본다.
+5. keys·kakao-connect·law-mcp·google-connect 는 같은 공통 부품(`shared/mx_common.py`: 키 입력 창, 작업용 브라우저)을 쓴다. 원본만 고치고 `python tools/sync_common.py` 로 네 스킬에 복사한다. `--check` 를 붙이면 사본이 원본과 같은지만 본다.
 6. bizlic-home 스킬 다섯 개는 같은 도구와 약속 문서(`shared/bizlic-home/`)를 쓴다. 원본만 고치고 `node tools/sync_bizlic_home.mjs` 로 다섯 스킬에 복사한다. ai-connect 에는 키를 받는 도구(`bh.mjs`)만 복사된다. `--check` 를 붙이면 사본이 원본과 같은지만 본다. 이 스킬들에는 홈페이지 코드를 넣지 않는다. 만들 것의 약속, 순서, 점검 방법만 넣는다.
 7. 이 저장소는 공개 저장소다. 고객 정보·사무소 내부 자료·비밀번호처럼 공개하면 안 되는 내용이 든 스킬은 넣지 않는다.
 

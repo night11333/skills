@@ -4,8 +4,10 @@ import { useId, useState } from 'react'
 import { Button, Checkbox, Field, Input, Modal, Note, Select, Textarea, useConfirm, useToast } from '@/components/ui'
 import type { Column, NowMenu } from '@/domain/config'
 import { dateKo, kstDateOf } from '@/domain/dates'
+import { removeToast } from '@/domain/google'
 import { checkValues, toData, toFormValues, type RecordRow } from '@/domain/records'
 import { useAddRecord, useDeleteRecord, useUpdateRecord } from '@/lib/data'
+import { useCalendarSync } from './useCalendarSync'
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -44,6 +46,7 @@ export function RecordForm({ menu, record, onClose }: { menu: NowMenu; record: R
   const add = useAddRecord()
   const update = useUpdateRecord()
   const remove = useDeleteRecord()
+  const calendar = useCalendarSync(menu)
   const [values, setValues] = useState(() => toFormValues(menu.columns, record?.data))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [failure, setFailure] = useState<string | null>(null)
@@ -61,13 +64,16 @@ export function RecordForm({ menu, record, onClose }: { menu: NowMenu; record: R
     try {
       if (record) {
         const data = toData(menu.columns, values, record.data)
-        await update.mutateAsync({ id: record.id, patch: alsoConfirm ? { data, confirmed: true } : { data } })
+        const saved = await update.mutateAsync({ id: record.id, patch: alsoConfirm ? { data, confirmed: true } : { data } })
         toast.ok(alsoConfirm ? '확인했어요.' : '고친 내용을 저장했어요.')
+        calendar.push(saved.id)
       } else {
         // 내가 직접 넣는 기록은 처음부터 확인한 것으로 저장된다.
-        await add.mutateAsync({ menu: menu.key, data: toData(menu.columns, values) })
+        const saved = await add.mutateAsync({ menu: menu.key, data: toData(menu.columns, values) })
         toast.ok('기록을 넣었어요.')
+        calendar.push(saved.id)
       }
+      // 캘린더에 올리는 것은 기다리지 않고 창을 닫는다. 결과는 알림으로 따로 온다.
       onClose()
     } catch (e) {
       setFailure(message(e))
@@ -82,8 +88,12 @@ export function RecordForm({ menu, record, onClose }: { menu: NowMenu; record: R
     setBusy('delete')
     setFailure(null)
     try {
+      // 캘린더에 올린 일정이 있으면 먼저 지운다. 지우지 못해도 기록은 지운다.
+      const unlinked = await calendar.remove(record.id)
       await remove.mutateAsync(record.id)
       toast.ok('기록을 지웠어요.')
+      const note = removeToast(unlinked)
+      if (note) toast[note.tone](note.text)
       onClose()
     } catch (e) {
       setFailure(message(e))

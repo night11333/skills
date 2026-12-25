@@ -39,10 +39,33 @@
 - 목록 한 가지 모양으로 모자라면(단계 판, 달력 등) `src/features/` 에 화면을 새로 만든다. 만들기 전에 계획을 보여 주고 "네"를 받는다.
 - 표를 새로 만들거나 고칠 때는 `supabase/migrations/` 에 새 번호의 SQL 파일을 만들고 `node tools/workroom.mjs sql .` 로 넣는다. 새 표에는 `records` 처럼 잠금(row level security)과 `owner = auth.uid()` 규칙을 건다.
 
+### 바깥 서비스를 이어 달라고 하면
+
+카톡 알림, 구글 캘린더, 지메일, AI 버튼은 스킬이 잇는다. 직접 코드를 짜서 잇지 않는다.
+
+| 하고 싶은 것 | 스킬 |
+|---|---|
+| 매일 아침 오늘 챙길 건수를 카톡으로 받기 | `/kakao-connect:setup` |
+| 대시보드에서 구글 캘린더와 받은 메일 보기, 확인한 기록을 캘린더에 올리기, 메일 초안 넣기 | `/google-connect:setup` |
+| 프로그램 안에 AI 버튼 달기 | `/ai-connect:setup` |
+
+스킬이 없으면 "이 플러그인을 설치해 줘: claude plugin install <이름>@night11333-skills" 로 설치하게 한다.
+
+이어 둔 뒤에 쓰는 명령이다.
+
+- 서버 함수를 고쳤으면 `node tools/workroom.mjs fn . <함수 이름>` 으로 다시 올린다.
+- 메뉴나 날짜 칸을 바꿨고 카톡 아침 알림을 쓰고 있으면 `node tools/workroom.mjs cron . workroom-notify <시각>` 을 한 번 더 한다. 예약에 메뉴 정보가 들어 있다.
+- 알림이나 캘린더가 안 된다고 하면 `node tools/workroom.mjs log .` 로 기록을 본다. 연결 값의 상태는 `node tools/workroom.mjs tokens . <kakao|google> --check` 로 본다(값은 나오지 않는다).
+- 메일 초안을 써 달라고 하면: 받는 사람, 제목, 본문을 채팅에 먼저 보여 주고 "네"를 받은 뒤 `.workroom/draft.json` 에 `{"action":"draft","to":"주소","subject":"제목","body":"본문"}` 을 쓰고 `node tools/workroom.mjs call . google @.workroom/draft.json` 을 실행한다. 초안은 지메일 임시보관함에 들어간다. 보내기는 사용자가 지메일에서 한다. 프로그램은 메일을 보내지 않는다.
+- 카톡에는 건수만 보낸다. 기록의 제목, 이름, 연락처를 카톡에 넣지 않는다.
+- 받은 메일은 화면에 보여 주기만 한다. 표에 저장하지 않는다.
+
 ### 꼭 지킬 것
 
 - `.env`, `.env.local` 을 열지 않는다. 키와 비밀번호를 채팅에 적지 않는다. 사용자가 채팅에 키를 붙여 넣으면 그 서비스 화면에서 지우고 새로 받게 한다.
 - `records` 표의 잠금을 끄지 않는다. 표와 기록을 지우지 않는다.
+- 카카오와 구글의 값은 `.env` 와 수파베이스의 잠긴 표(`kakao_tokens`, `google_tokens`)에만 둔다. 화면 코드, 버셀 환경 변수, 채팅에 넣지 않는다. 그 표의 잠금을 풀지 않고, 값 칸을 읽어 보여 주지 않는다.
+- 서버 함수(`supabase/functions/`)에서 부른 사람을 확인하는 코드를 지우지 않는다.
 - AI 키를 화면 코드나 `VITE_` 로 시작하는 이름에 넣지 않는다. 프로그램 안에 AI 버튼을 달고 싶다고 하면 `/ai-connect:setup` 스킬을 쓴다.
 - 로그인 화면과 프로그램 이름에 사람 이름, 상호, 업종을 적지 않는다. `index.html` 과 `vercel.json` 의 검색 막기 표시(noindex)를 지우지 않는다.
 - 연습할 때는 가짜 자료만 넣는다. 실제 고객 자료는 `node tools/workroom.mjs verify .` 가 모두 '맞음'인 뒤에, 당사자의 동의와 지켜야 하는 규정을 확인하고 넣는다.

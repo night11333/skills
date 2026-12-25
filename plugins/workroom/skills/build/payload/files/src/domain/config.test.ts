@@ -62,6 +62,43 @@ describe('약속대로 쓴 설정', () => {
   it('upcoming 카드의 days 를 읽는다', () => {
     expect(config.cards[1]).toEqual({ type: 'upcoming', title: '오늘 일정', menu: 'schedule', days: 3 })
   })
+
+  it('calendar 를 적지 않은 메뉴는 캘린더에 올리지 않는다', () => {
+    expect((findNowMenu(config, 'schedule') as NowMenu).calendar).toBe(false)
+  })
+})
+
+describe('캘린더에 올리는 메뉴(calendar)', () => {
+  it('날짜 칸이 있는 메뉴에 calendar: true 를 적으면 켜진다', () => {
+    const config = readConfig({ menus: [{ ...schedule, calendar: true }] })
+    expect((config.menus[0] as NowMenu).calendar).toBe(true)
+    expect(config.problems).toEqual([])
+  })
+
+  it('true 가 아닌 값은 끈 것으로 본다', () => {
+    for (const calendar of [false, 'true', 1, null, undefined]) {
+      const config = readConfig({ menus: [{ ...schedule, calendar }] })
+      expect((config.menus[0] as NowMenu).calendar).toBe(false)
+      expect(config.problems).toEqual([])
+    }
+  })
+
+  it('날짜 칸이 없으면 그 표시만 건너뛰고 메뉴는 그대로 둔다', () => {
+    const config = readConfig({ menus: [{ ...schedule, dateField: undefined, calendar: true }, { ...schedule, key: 'wrong', dateField: 'customer', calendar: true }] })
+    expect(config.menus.map((m) => [m.key, m.when, (m as NowMenu).calendar])).toEqual([
+      ['schedule', 'now', false],
+      ['wrong', 'now', false],
+    ])
+    // 뒤의 메뉴는 dateField 가 날짜 칸이 아니라는 것과 calendar 를 건너뛴 것, 두 가지가 적힌다.
+    expect(config.problems).toHaveLength(3)
+    expect(config.problems.filter((p) => p.includes('calendar'))).toHaveLength(2)
+  })
+
+  it("'나중에' 메뉴에 적은 calendar 는 보지 않는다", () => {
+    const config = readConfig({ menus: [{ ...contracts, calendar: true }] })
+    expect(config.menus[0]).not.toHaveProperty('calendar')
+    expect(config.problems).toEqual([])
+  })
 })
 
 describe('약속과 다른 메뉴', () => {
@@ -126,6 +163,59 @@ describe('약속과 다른 카드', () => {
     const config = read([{ type: 'upcoming', menu: 'schedule' }, { type: 'upcoming', menu: 'schedule', days: '삼' }, { type: 'upcoming', menu: 'schedule', days: -1 }, { type: 'upcoming', menu: 'schedule', days: 0 }, { type: 'upcoming', menu: 'schedule', days: 2.9 }])
     expect(config.cards.map((c) => (c.type === 'upcoming' ? c.days : null))).toEqual([7, 7, 7, 0, 2])
     expect(config.cards[0]).toMatchObject({ title: '일정' })
+  })
+})
+
+describe('구글 카드(calendar, mail)', () => {
+  const read = (cards: unknown[]) => readConfig({ menus: [schedule], cards })
+
+  it('약속대로 쓴 카드를 그대로 읽는다', () => {
+    const config = read([{ type: 'calendar', title: '이번 주 캘린더', days: 7 }, { type: 'mail', title: '새 메일', max: 3 }])
+    expect(config.cards).toEqual([
+      { type: 'calendar', title: '이번 주 캘린더', days: 7 },
+      { type: 'mail', title: '새 메일', max: 3 },
+    ])
+    expect(config.problems).toEqual([])
+  })
+
+  it('이름과 숫자가 없으면 기본값을 쓴다', () => {
+    const config = read([{ type: 'calendar' }, { type: 'mail' }])
+    expect(config.cards).toEqual([
+      { type: 'calendar', title: '오늘 캘린더', days: 1 },
+      { type: 'mail', title: '받은 메일', max: 5 },
+    ])
+    expect(config.problems).toEqual([])
+  })
+
+  it('calendar 카드의 days 는 1~14 로 맞춘다', () => {
+    const config = read([0, -3, 1, 2.9, 14, 15, 100, '삼', null].map((days) => ({ type: 'calendar', days })))
+    expect(config.cards.map((c) => (c.type === 'calendar' ? c.days : null))).toEqual([1, 1, 1, 2, 14, 14, 14, 1, 1])
+  })
+
+  it('mail 카드의 max 는 1~10 으로 맞춘다', () => {
+    const config = read([0, -1, 1, 7.5, 10, 11, '열', undefined].map((max) => ({ type: 'mail', max })))
+    expect(config.cards.map((c) => (c.type === 'mail' ? c.max : null))).toEqual([1, 1, 1, 7, 10, 10, 5, 5])
+  })
+
+  it('메뉴가 하나도 없어도 읽는다(메뉴에 매이지 않는 카드다)', () => {
+    const config = readConfig({ cards: [{ type: 'calendar' }, { type: 'mail' }] })
+    expect(config.cards.map((c) => c.type)).toEqual(['calendar', 'mail'])
+  })
+
+  it('지금 있는 카드 넷에 두 카드를 더한 여섯 개를 모두 읽는다', () => {
+    const config = readConfig({
+      menus: [schedule, contracts],
+      cards: [
+        { type: 'unconfirmed', title: '확인을 기다리는 것' },
+        { type: 'upcoming', title: '오늘 일정', menu: 'schedule', days: 3 },
+        { type: 'recent', title: '최근 일정', menu: 'schedule' },
+        { type: 'later', title: '오래 멈춘 계약', note: "'계약' 메뉴를 만들면 채워져요" },
+        { type: 'calendar', title: '오늘 캘린더', days: 1 },
+        { type: 'mail', title: '받은 메일', max: 5 },
+      ],
+    })
+    expect(config.cards.map((c) => c.type)).toEqual(['unconfirmed', 'upcoming', 'recent', 'later', 'calendar', 'mail'])
+    expect(config.problems).toEqual([])
   })
 })
 

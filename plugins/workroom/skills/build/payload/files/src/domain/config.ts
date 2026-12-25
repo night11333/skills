@@ -25,6 +25,8 @@ export interface NowMenu {
   titleField: string | null
   /** 날짜순 정렬과 '다가오는 것' 카드에 쓰는 칸. 없으면 만든 날 */
   dateField: string | null
+  /** 확인한 기록을 구글 캘린더에도 올릴지. dateField 가 있을 때만 true 가 된다. */
+  calendar: boolean
 }
 
 /** 아직 만들지 않은 메뉴 */
@@ -44,6 +46,10 @@ export type Card =
   | { type: 'upcoming'; title: string; menu: string; days: number }
   | { type: 'recent'; title: string; menu: string }
   | { type: 'later'; title: string; note: string }
+  /** 구글 캘린더의 일정. 오늘부터 days 일 동안 */
+  | { type: 'calendar'; title: string; days: number }
+  /** 지메일의 받은 메일 max 개 */
+  | { type: 'mail'; title: string; max: number }
 
 export interface Config {
   title: string
@@ -57,11 +63,21 @@ export interface Config {
 
 export const DEFAULT_TITLE = '업무 프로그램'
 export const DEFAULT_DAYS = 7
+/** 캘린더 카드가 보여 주는 날 수: 없으면 1, 1~14 */
+export const CALENDAR_DAYS = { fallback: 1, min: 1, max: 14 }
+/** 메일 카드가 보여 주는 메일 수: 없으면 5, 1~10 */
+export const MAIL_MAX = { fallback: 5, min: 1, max: 10 }
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '')
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+
+/** 숫자면 소수점 아래를 버리고 min~max 안으로 맞춘다. 숫자가 아니면 fallback. */
+function within(v: unknown, range: { fallback: number; min: number; max: number }): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return range.fallback
+  return Math.min(range.max, Math.max(range.min, Math.floor(v)))
+}
 
 export const defaultSay = (label: string) => `'${label}' 메뉴를 만들어 줘.`
 
@@ -140,7 +156,13 @@ function readMenu(raw: unknown, index: number, seen: Set<string>, problems: stri
     problems.push(`'${label}' 메뉴: dateField '${dateField}' 가 날짜 칸이 아니라서 만든 날을 써요.`)
     dateField = null
   }
-  return { key, label, block, when: 'now', columns, titleField, dateField }
+  // 캘린더에는 날짜가 있어야 올릴 수 있다.
+  let calendar = raw.calendar === true
+  if (calendar && !dateField) {
+    problems.push(`'${label}' 메뉴: 날짜 칸(dateField)이 없어서 캘린더에 올리기(calendar)를 건너뛰었어요.`)
+    calendar = false
+  }
+  return { key, label, block, when: 'now', columns, titleField, dateField, calendar }
 }
 
 function readCard(raw: unknown, index: number, menus: Menu[], problems: string[]): Card | null {
@@ -154,6 +176,8 @@ function readCard(raw: unknown, index: number, menus: Menu[], problems: string[]
 
   if (type === 'unconfirmed') return { type, title: title || '확인을 기다리는 것' }
   if (type === 'later') return { type, title: title || '나중에 채워질 카드', note: str(raw.note) || '나중에 채워져요' }
+  if (type === 'calendar') return { type, title: title || '오늘 캘린더', days: within(raw.days, CALENDAR_DAYS) }
+  if (type === 'mail') return { type, title: title || '받은 메일', max: within(raw.max, MAIL_MAX) }
 
   if (type === 'upcoming' || type === 'recent') {
     const menu = menus.find((m) => m.key === str(raw.menu))

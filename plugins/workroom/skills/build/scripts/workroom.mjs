@@ -13,6 +13,12 @@
 //   github <폴더>                깃허브 비공개 저장소 workroom 을 만들고 저장(커밋)해서 올린다(.env 는 올리지 않는다)
 //   vercel <폴더>                버셀에 올리고 주소를 알려 준다. 주소에는 이름이 들어가지 않는다(wr-글자 6개). deploy 도 같은 명령이다
 //   verify <폴더>                잠금, 새 가입, 계정, 검색 막기를 맞음/다름으로 보여 준다
+// 바깥 연결(카톡 알림, 구글 연결 스킬이 쓴다)
+//   fn <폴더> <함수 이름>        supabase/functions/<함수 이름> 을 수파베이스에 올린다
+//   cron <폴더> <함수 이름> <HH:MM|off>   매일 그 시각(한국 시각)에 서버 함수를 부르게 한다
+//   call <폴더> <함수 이름> [JSON|@파일]  서버 함수를 지금 한 번 불러 본다
+//   tokens <폴더> <kakao|google> [--check] [--force]   .env 의 연결 값을 서버의 잠긴 표로 옮긴다. --check 는 날짜만 본다
+//   log <폴더> [줄 수]           알림 기록을 새것부터 보여 준다
 // --dry 를 붙이면 밖으로 요청을 보내지 않고, 보낼 요청만 보여 준다.
 // 키와 비밀번호는 화면에 내지 않는다. .env 는 이름만 확인한다.
 import { createHash, randomBytes } from 'node:crypto'
@@ -61,7 +67,7 @@ const TEST_PROJECT_BASE = localOr('WR_PROJECT_BASE', null)
 /** 프로젝트의 로그인·화면 API 주소 */
 const projectBase = (ref) => TEST_PROJECT_BASE ?? `https://${ref}.supabase.co`
 
-if (!cmd || !projectArg) fail('쓰는 법: node workroom.mjs <check|copy|config|supabase|sql|signup-off|owner|add|list|github|vercel|verify> <프로그램 폴더> [값] [--dry]')
+if (!cmd || !projectArg) fail('쓰는 법: node workroom.mjs <check|copy|config|supabase|sql|signup-off|owner|add|list|github|vercel|verify|fn|cron|call|tokens|log> <프로그램 폴더> [값] [--dry]')
 const project = resolve(projectArg)
 if (!existsSync(project) || !statSync(project).isDirectory()) fail(`${project} 폴더가 없어요.`)
 
@@ -679,7 +685,7 @@ function writeClaudeBlock() {
 
 const COLUMN_TYPES = ['text', 'longtext', 'date', 'select', 'check']
 const TYPE_LABEL = { text: '짧은 글', longtext: '긴 글', date: '날짜(YYYY-MM-DD)', select: '고르기', check: '예/아니오' }
-const CARD_TYPES = ['unconfirmed', 'upcoming', 'recent', 'later']
+const CARD_TYPES = ['unconfirmed', 'upcoming', 'recent', 'later', 'calendar', 'mail']
 const RESERVED = new Set(['dashboard', 'settings', 'login', 'new', 'later'])
 const KEY_RE = /^[a-z][a-z0-9_]{1,23}$/
 const WEEK = ['일', '월', '화', '수', '목', '금', '토']
@@ -729,10 +735,12 @@ function configProblems(cfg) {
     })
     for (const f of ['titleField', 'dateField']) if (m[f] !== undefined && !ck.has(m[f])) out.push(`${at}.${f}: '${m[f]}' 라는 칸이 없어요.`)
     if (m.dateField !== undefined && m.columns.find((c) => c?.key === m.dateField)?.type !== 'date') out.push(`${at}.dateField: 날짜 칸을 가리켜야 해요.`)
+    if (m.calendar !== undefined && typeof m.calendar !== 'boolean') out.push(`${at}.calendar: true 나 false 예요.`)
+    else if (m.calendar === true && m.dateField === undefined) out.push(`${at}.calendar: 구글 캘린더에 올리려면 dateField 가 있어야 해요.`)
   })
   const nowMenus = cfg.menus.filter((m) => m?.when === 'now')
   if (!nowMenus.length) out.push("menus: 'now' 메뉴가 하나는 있어야 해요.")
-  if (cfg.cards !== undefined && !(Array.isArray(cfg.cards) && cfg.cards.length <= 4)) return [...out, 'cards: 대시보드 카드는 4개까지 적어요.']
+  if (cfg.cards !== undefined && !(Array.isArray(cfg.cards) && cfg.cards.length <= 6)) return [...out, 'cards: 대시보드 카드는 6개까지 적어요.']
   ;(cfg.cards ?? []).forEach((c, i) => {
     const at = `cards[${i}]${typeof c?.title === 'string' ? `(${c.title})` : ''}`
     if (!c || typeof c !== 'object') return out.push(`${at}: 카드가 { } 꼴이 아니에요.`)
@@ -745,6 +753,8 @@ function configProblems(cfg) {
     }
     if (c.type === 'upcoming' && !(Number.isInteger(c.days) && c.days >= 1 && c.days <= 60)) out.push(`${at}.days: 1에서 60 사이의 숫자예요.`)
     if (c.type === 'later' && c.note !== undefined && !str(c.note, 60)) out.push(`${at}.note: 60자 안으로 적어요.`)
+    if (c.type === 'calendar' && c.days !== undefined && !(Number.isInteger(c.days) && c.days >= 1 && c.days <= 14)) out.push(`${at}.days: 1에서 14 사이의 숫자예요.`)
+    if (c.type === 'mail' && c.max !== undefined && !(Number.isInteger(c.max) && c.max >= 1 && c.max <= 10)) out.push(`${at}.max: 1에서 10 사이의 숫자예요.`)
   })
   return out
 }
@@ -1166,7 +1176,230 @@ function vercelName() {
   return `wr-${[...randomBytes(6)].map((b) => chars[b % chars.length]).join('')}`
 }
 
-const COMMANDS = { check, copy, config, supabase, sql: applySql, 'signup-off': signupOff, owner, add, list, github, vercel, deploy: vercel, verify }
+// ---------------------------------------------------------------------------
+// 바깥 연결: 서버 함수 올리기, 정한 시각에 부르기, 지금 불러 보기, 연결 값 옮기기, 알림 기록
+// 카톡 알림과 구글 연결 스킬이 이 명령들을 쓴다.
+// ---------------------------------------------------------------------------
+
+const FN_RE = /^[a-z][a-z0-9-]{1,40}$/
+const HOOK_SQL = 'create schema if not exists workroom_private; revoke all on schema workroom_private from public, anon, authenticated; create table if not exists workroom_private.hook (id integer primary key default 1 check (id = 1), secret text not null);'
+
+function fnName() {
+  const name = String(rest[0] ?? '')
+  if (!FN_RE.test(name)) fail('서버 함수 이름을 주세요. 영어 소문자, 숫자, 붙임표만 써요. 예: node tools/workroom.mjs fn . google')
+  return name
+}
+
+/** 오류 글에 우리가 보낸 값이 섞여 나오지 않게 가린다. */
+async function hiding(values, work) {
+  try {
+    return await work()
+  } catch (e) {
+    let msg = String(e.message)
+    for (const v of values) if (v && String(v).length >= 8) msg = msg.split(String(v)).join('<가림>')
+    fail(msg)
+  }
+}
+
+/** 서버 함수와 DB 예약이 함께 아는 비밀 값. create 면 없을 때 만든다. 화면에 내지 않는다. */
+async function hookSecret(env, ref, create = false) {
+  if (DRY) return '<비밀 값>'
+  if (create) {
+    const fresh = randomBytes(32).toString('hex')
+    await hiding([fresh], () => sql(env, ref, `${HOOK_SQL} insert into workroom_private.hook (id, secret) values (1, ${q(fresh)}) on conflict (id) do nothing;`))
+  }
+  let rows = []
+  try {
+    rows = await sql(env, ref, 'select secret from workroom_private.hook where id = 1')
+  } catch {
+    // 표가 없으면 아직 올린 함수가 없는 것이다
+  }
+  if (!rows[0]?.secret) fail('서버 함수를 아직 올리지 않았어요. fn 명령을 먼저 해 주세요.')
+  return rows[0].secret
+}
+
+/** 서버 함수에 함께 보내는 프로그램 정보: 메뉴와 날짜 칸, 올린 주소. 기록 내용은 넣지 않는다. */
+async function programContext(env, ref) {
+  const cfg = readConfig()
+  let site = null
+  try {
+    const auth = (await sbApi(env, 'GET', `/v1/projects/${ref}/config/auth`, { fake: { site_url: null } })).data
+    if (/^https:\/\//.test(auth?.site_url ?? '')) site = auth.site_url
+  } catch {
+    // 주소를 모르면 비워 둔다
+  }
+  const menus = cfg.menus.filter((m) => m.when === 'now').map((m) => ({ key: m.key, label: m.label, dateField: m.dateField ?? null, titleField: m.titleField ?? null }))
+  return { title: cfg.title, site, menus }
+}
+
+async function fn() {
+  const name = fnName()
+  const dir = join(project, 'supabase', 'functions', name)
+  if (!existsSync(join(dir, 'index.ts'))) fail(`supabase/functions/${name}/index.ts 가 없어요. 연결 스킬의 함수 파일을 먼저 이 자리에 복사해 주세요.`)
+  const entries = readdirSync(dir)
+  if (entries.some((n) => statSync(join(dir, n)).isDirectory())) fail(`supabase/functions/${name} 안에 폴더가 있어요. 이 도구는 파일만 올려요.`)
+  const texts = entries.map((n) => ({ n, text: lf(readFileSync(join(dir, n))) }))
+  // 올리기 전에 두 가지를 본다. 걸리면 올리지 않는다.
+  if (!texts.some((t) => /x-workroom-secret|auth\.getUser\s*\(|\/auth\/v1\/user/.test(t.text))) fail('이 함수에는 부른 사람을 확인하는 코드가 없어요. 아무나 부를 수 있는 함수는 올리지 않아요.')
+  for (const [k, v] of Object.entries(readEnvFile('.env'))) if (v.length >= 16 && texts.some((t) => t.text.includes(v))) fail(`함수 파일에 .env 의 ${k} 값이 그대로 적혀 있어요. 값을 지워 주세요. 값은 잠긴 표나 서버 함수의 비밀 값에만 둬요.`)
+  const { env, ref } = connectSupabase()
+  const secret = await hookSecret(env, ref, true)
+  await sbApi(env, 'POST', `/v1/projects/${ref}/secrets`, { body: [{ name: 'WORKROOM_HOOK_SECRET', value: secret }] })
+  const form = new FormData()
+  // verify_jwt 는 끈다. 함수가 코드 안에서 부른 사람을 직접 확인한다(수파베이스의 새 키 방식에서는 이렇게 한다).
+  form.append('metadata', JSON.stringify({ name, entrypoint_path: 'index.ts', verify_jwt: false }))
+  for (const n of entries) form.append('file', new Blob([readFileSync(join(dir, n))], { type: 'application/typescript' }), n)
+  await sbApi(env, 'POST', `/v1/projects/${ref}/functions/deploy?slug=${name}`, { raw: { body: form, label: `multipart: metadata(verify_jwt=false), file ${entries.join(', ')}` }, fake: { slug: name, status: 'ACTIVE' } })
+  const got = (await sbApi(env, 'GET', `/v1/projects/${ref}/functions/${name}`, { fake: { status: 'ACTIVE' } })).data
+  console.log(`✅ 서버 함수 ${name} 을 올렸어요(상태 ${got?.status ?? '모름'}). 도구와 예약이 부를 때 쓰는 비밀 값도 넣었어요(값은 보여 주지 않아요).`)
+}
+
+async function cron() {
+  const name = fnName()
+  const when = String(rest[1] ?? '')
+  const job = `workroom-${name}`
+  const { env, ref } = connectSupabase()
+  if (when === 'off') {
+    const [has] = await sql(env, ref, "select to_regclass('cron.job') is not null as cron", [{ cron: true }])
+    if (has?.cron) await sql(env, ref, `select cron.unschedule(jobid) from cron.job where jobname = ${q(job)};`)
+    console.log(`✅ ${name} 을 정한 시각에 부르던 예약을 껐어요.`)
+    return
+  }
+  const m = when.match(/^([01]?\d|2[0-3]):([0-5]\d)$/)
+  if (!m) fail('부를 시각을 한국 시각으로 주세요. 예: node tools/workroom.mjs cron . workroom-notify 08:00 (끄려면 off)')
+  const [hh, mm] = [Number(m[1]), Number(m[2])]
+  await hookSecret(env, ref)
+  const ctx = JSON.stringify(await programContext(env, ref))
+  const TAG = '$workroom_cron$'
+  if (ctx.includes(TAG)) fail('메뉴 설정에 예약에 넣을 수 없는 글자가 있어요.')
+  // 예약은 세계 표준시(UTC)로 적는다. 한국 시각에서 9시간을 뺀다.
+  const schedule = `${mm} ${(hh + 15) % 24} * * *`
+  const url = `${projectBase(ref)}/functions/v1/${name}`
+  const command = `select net.http_post(url := ${q(url)}, headers := jsonb_build_object('Content-Type', 'application/json', 'x-workroom-secret', (select secret from workroom_private.hook where id = 1)), body := ${q(ctx)}::jsonb, timeout_milliseconds := 30000)`
+  await sql(
+    env,
+    ref,
+    `create extension if not exists pg_cron; create extension if not exists pg_net; select cron.unschedule(jobid) from cron.job where jobname = ${q(job)}; select cron.schedule(${q(job)}, ${q(schedule)}, ${TAG} ${command} ${TAG});`,
+  )
+  const [row] = await sql(env, ref, `select schedule from cron.job where jobname = ${q(job)}`, [{ schedule }])
+  if (row?.schedule !== schedule) fail('예약을 넣었다고 했는데 목록에 보이지 않아요. 수파베이스 화면의 Integrations > Cron 을 확인해 주세요.')
+  console.log(`✅ 매일 ${String(hh).padStart(2, '0')}:${m[2]}(한국 시각)에 서버 함수 ${name} 을 부르게 했어요. 노트북이 꺼져 있어도 수파베이스가 불러요.`)
+  console.log('   메뉴나 날짜 칸을 바꾸면 이 명령을 한 번 더 해 주세요. 예약에 메뉴 정보가 함께 들어가요.')
+}
+
+async function call() {
+  const name = fnName()
+  let extra = {}
+  if (rest[1]) {
+    const text = rest[1].startsWith('@') ? lf(readFileSync(resolve(project, rest[1].slice(1)))).replace(/^\uFEFF/, '') : rest[1]
+    try {
+      extra = JSON.parse(text)
+    } catch (e) {
+      fail(`함께 보낼 내용을 JSON 으로 읽지 못했어요. 파일로 줄 때는 @파일이름 으로 적어요. (${e.message})`)
+    }
+    if (!extra || typeof extra !== 'object' || Array.isArray(extra)) fail('함께 보낼 내용은 { } 꼴이어야 해요.')
+  }
+  const { env, ref } = connectSupabase()
+  const secret = await hookSecret(env, ref)
+  const body = { ...(await programContext(env, ref)), ...extra }
+  const res = await http('서버 함수', 'POST', `${projectBase(ref)}/functions/v1/${name}`, { headers: { 'x-workroom-secret': secret }, body, ok: [400, 401, 403, 404, 413, 429, 500, 502, 504], fake: { ok: true } })
+  const text = typeof res.data === 'string' ? res.data : JSON.stringify(res.data)
+  console.log(`${res.status < 400 ? '✅' : '❌'} 서버 함수 ${name} 의 답(${res.status}): ${text.split(secret).join('<가림>').slice(0, 600)}`)
+  if (res.status === 404) console.log('   함수가 아직 올라가지 않았어요. fn 명령을 먼저 해 주세요.')
+  if (res.status >= 400 && !DRY) process.exit(4)
+}
+
+const TOKEN_SETS = {
+  kakao: {
+    label: '카카오',
+    table: 'kakao_tokens',
+    need: ['KAKAO_REST_API_KEY', 'KAKAO_REFRESH_TOKEN'],
+    map: { rest_api_key: 'KAKAO_REST_API_KEY', client_secret: 'KAKAO_CLIENT_SECRET', access_token: 'KAKAO_ACCESS_TOKEN', access_expires_at: 'KAKAO_ACCESS_TOKEN_EXPIRES_AT', refresh_token: 'KAKAO_REFRESH_TOKEN', refresh_expires_at: 'KAKAO_REFRESH_TOKEN_EXPIRES_AT' },
+    newer: 'refresh_expires_at',
+    again: '/kakao-connect:setup',
+  },
+  google: {
+    label: '구글',
+    table: 'google_tokens',
+    need: ['GOOGLE_CLIENT_ID', 'GOOGLE_REFRESH_TOKEN'],
+    map: { client_id: 'GOOGLE_CLIENT_ID', client_secret: 'GOOGLE_CLIENT_SECRET', refresh_token: 'GOOGLE_REFRESH_TOKEN', access_token: 'GOOGLE_ACCESS_TOKEN', access_expires_at: 'GOOGLE_ACCESS_TOKEN_EXPIRES_AT', scopes: 'GOOGLE_SCOPES' },
+    newer: null,
+    again: '/google-connect:setup',
+  },
+}
+const kstStamp = (t) => (t ? `${new Date(new Date(t).getTime() + 9 * 3600_000).toISOString().slice(0, 16).replace('T', ' ')}(한국 시각)` : '없음')
+
+async function tokens() {
+  const set = TOKEN_SETS[rest[0]]
+  if (!set) fail('무엇의 연결 값인지 주세요. 예: node tools/workroom.mjs tokens . kakao (kakao, google 가운데 하나. --check 는 보기만 해요)')
+  const { env, ref } = connectSupabase()
+  const table = `public.${set.table}`
+  const [state] = await sql(env, ref, `select to_regclass(${q(table)}) is not null as there`, [{ there: true }])
+  if (!state?.there) fail(`${set.table} 표가 아직 없어요. 연결 스킬의 SQL 파일을 supabase/migrations 에 넣고 sql 명령을 먼저 해 주세요.`)
+  const timeCols = Object.keys(set.map).filter((c) => c.endsWith('_at'))
+  const secretCols = Object.keys(set.map).filter((c) => !c.endsWith('_at') && c !== 'scopes')
+  const readState = async () => {
+    const cols = [
+      ...secretCols.map((c) => `(coalesce(${c}, '') <> '') as has_${c}`),
+      ...timeCols,
+      ...(set.map.scopes ? ['scopes'] : []),
+      'updated_at',
+      `(select relrowsecurity from pg_class where oid = ${q(table)}::regclass) as rls`,
+      `has_table_privilege('anon', ${q(table)}, 'select') as anon_read`,
+      `has_table_privilege('authenticated', ${q(table)}, 'select') as user_read`,
+    ]
+    const fake = { rls: true, anon_read: false, user_read: false, updated_at: null }
+    return (await sql(env, ref, `select ${cols.join(', ')} from (select 1) one left join ${table} t on t.id = 1`, [fake]))[0] ?? null
+  }
+  const show = (row) => {
+    const locked = Boolean(row?.rls) && !row.anon_read && !row.user_read
+    console.log(`${set.label} 값이 서버의 잠긴 표(${set.table})에 ${row?.updated_at ? '있어요' : '아직 없어요'}.`)
+    if (row?.updated_at) {
+      for (const c of secretCols) console.log(`  ${c}: ${row[`has_${c}`] ? '있음' : '없음'}`)
+      for (const c of timeCols) console.log(`  ${c}: ${kstStamp(row[c])}`)
+      if (set.map.scopes) console.log(`  허락받은 범위: ${String(row.scopes ?? '').split(/\s+/).filter(Boolean).map((s) => s.split('/').pop()).join(', ') || '없음'}`)
+      console.log(`  마지막으로 바뀐 때: ${kstStamp(row.updated_at)}`)
+    }
+    console.log(`  잠금: ${locked ? '걸려 있어요(화면에서 읽지 못해요)' : '⚠️ 풀려 있어요. 연결 스킬의 SQL 파일을 다시 넣어 주세요'}`)
+    return locked
+  }
+  if (argv.includes('--check')) {
+    if (!show(await readState()) && !DRY) process.exit(4)
+    return
+  }
+  const dotenv = readEnvFile('.env')
+  const missing = set.need.filter((n) => !dotenv[n])
+  if (missing.length && !DRY) fail(`.env 에 ${missing.join(', ')} 가 없어요. ${set.again} 으로 ${set.label} 연결을 먼저 해 주세요.`)
+  const before = await readState()
+  if (before && (!before.rls || before.anon_read || before.user_read) && !DRY) fail(`${set.table} 표의 잠금이 풀려 있어요. 값을 옮기지 않았어요. 연결 스킬의 SQL 파일을 다시 넣어 주세요.`)
+  if (set.newer && before?.[set.newer] && dotenv[set.map[set.newer]] && new Date(before[set.newer]) > new Date(dotenv[set.map[set.newer]]) && !argv.includes('--force')) {
+    console.log(`✅ 서버에 이미 더 새 ${set.label} 값이 있어서 옮기지 않았어요. 서버가 스스로 새로 받은 값이에요. 그래도 옮기려면 --force 를 붙여요.`)
+    return
+  }
+  const cols = Object.keys(set.map)
+  const values = cols.map((c) => {
+    const v = dotenv[set.map[c]] ?? ''
+    return c.endsWith('_at') ? `nullif(${q(v)}, '')::timestamptz` : `nullif(${q(v)}, '')`
+  })
+  const used = cols.map((c) => dotenv[set.map[c]])
+  await hiding(used, () =>
+    sql(env, ref, `insert into ${table} (id, ${cols.join(', ')}, updated_at) values (1, ${values.join(', ')}, now()) on conflict (id) do update set ${cols.map((c) => `${c} = excluded.${c}`).join(', ')}, updated_at = now();`),
+  )
+  console.log(`✅ .env 의 ${set.label} 값을 서버의 잠긴 표로 옮겼어요(값은 보여 주지 않아요).`)
+  show(await readState())
+}
+
+async function log() {
+  const n = Math.min(50, Math.max(1, Number(rest[0]) || 5))
+  const { env, ref } = connectSupabase()
+  const [state] = await sql(env, ref, "select to_regclass('public.notify_log') is not null as there", [{ there: true }])
+  if (!state?.there) fail('알림 기록 표(notify_log)가 아직 없어요. 연결 스킬의 SQL 파일을 먼저 넣어 주세요.')
+  const rows = await sql(env, ref, `select created_at, kind, ok, detail from public.notify_log order by created_at desc limit ${n}`)
+  if (!rows.length) return console.log('알림 기록이 아직 없어요.')
+  for (const r of rows) console.log(`${kstStamp(r.created_at)} | ${r.kind} | ${r.ok ? '됨' : '안 됨'} | ${r.detail ?? ''}`)
+}
+
+const COMMANDS = { check, copy, config, supabase, sql: applySql, 'signup-off': signupOff, owner, add, list, github, vercel, deploy: vercel, verify, fn, cron, call, tokens, log }
 if (!COMMANDS[cmd]) fail(`모르는 명령: ${cmd}`)
 try {
   await COMMANDS[cmd]()

@@ -1,62 +1,14 @@
 // 대시보드 카드. 어떤 카드를 보일지는 설정 파일의 cards 가 정한다.
-import { ChevronRight } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge, Card, CardHeader, Empty, ErrorNote, Loading } from '@/components/ui'
+import { Badge, Card, CardHeader, Empty } from '@/components/ui'
 import { findNowMenu, type Card as CardConfig, type NowMenu } from '@/domain/config'
 import { dateKo, dayGap } from '@/domain/dates'
 import { pickRecent, pickUnconfirmed, pickUpcoming, recordDate, recordTitle, type RecordRow } from '@/domain/records'
-import { UnconfirmedBadge } from '@/features/records/parts'
 import { menuPath, recordPath } from '@/layout/nav'
 import { config } from '@/lib/config'
 import { useRecords, useUnconfirmed } from '@/lib/data'
-
-/** 카드 하나에 보이는 줄 수. 넘으면 '외 N개'로 줄인다. */
-const MAX_LINES = 8
-
-/** 카드 안의 한 줄. to 가 있으면 누를 수 있다. */
-function Line({ to, title, meta, waiting }: { to?: string; title: string; meta: string; waiting?: boolean }) {
-  const body = (
-    <>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-slate-900">{title}</span>
-        <span className="tabular block truncate text-xs text-slate-500">{meta}</span>
-      </span>
-      {waiting && <UnconfirmedBadge />}
-      {to && <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />}
-    </>
-  )
-  return (
-    <li>
-      {to ? (
-        <Link to={to} className="flex items-center gap-2 px-4 py-2.5 transition-colors hover:bg-sand-50">
-          {body}
-        </Link>
-      ) : (
-        <div className="flex items-center gap-2 px-4 py-2.5">{body}</div>
-      )}
-    </li>
-  )
-}
-
-function Lines({ children, hidden }: { children: ReactNode; hidden: number }) {
-  return (
-    <>
-      <ul className="divide-y divide-sand-100">{children}</ul>
-      {hidden > 0 && <p className="border-t border-sand-100 px-4 py-2 text-xs text-slate-500">외 {hidden}개</p>}
-    </>
-  )
-}
-
-/** 자료를 읽는 카드의 공통 틀: 불러오는 중, 오류, 내용 */
-function Frame({ title, sub, actions, loading, error, children }: { title: string; sub?: string; actions?: ReactNode; loading: boolean; error: unknown; children: ReactNode }) {
-  return (
-    <Card className="min-w-0">
-      <CardHeader title={title} sub={sub} actions={actions} />
-      {error ? <ErrorNote error={error} className="m-3" /> : loading ? <Loading /> : children}
-    </Card>
-  )
-}
+import { Frame, Line, Lines, MAX_LINES } from './cardParts'
+import { CalendarCard, MailCard } from './googleCards'
 
 const MoreLink = ({ menu }: { menu: NowMenu }) => (
   <Link to={menuPath(menu.key)} className="text-xs font-medium text-brand-700 hover:underline">
@@ -147,6 +99,8 @@ function LaterCard({ title, note }: { title: string; note: string }) {
 export function DashboardCard({ card, today }: { card: CardConfig; today: string }) {
   if (card.type === 'unconfirmed') return <UnconfirmedCard title={card.title} />
   if (card.type === 'later') return <LaterCard title={card.title} note={card.note} />
+  if (card.type === 'calendar') return <CalendarCard title={card.title} days={card.days} today={today} />
+  if (card.type === 'mail') return <MailCard title={card.title} max={card.max} today={today} />
   const menu = findNowMenu(config, card.menu)
   if (!menu) return null
   return card.type === 'upcoming' ? <UpcomingCard title={card.title} menu={menu} days={card.days} today={today} /> : <RecentCard title={card.title} menu={menu} />

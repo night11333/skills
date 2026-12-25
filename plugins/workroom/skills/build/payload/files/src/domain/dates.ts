@@ -38,6 +38,15 @@ export function kstDateOf(stamp: unknown): string {
   return Number.isNaN(ms) ? '' : nowKST(ms).date
 }
 
+/** 시각 글자(2026-12-29T14:05:00+09:00)를 한국 시간의 '오후 2:05' 로. 읽지 못하면 '' */
+export function timeKo(stamp: unknown): string {
+  if (typeof stamp !== 'string') return ''
+  const ms = Date.parse(stamp)
+  if (Number.isNaN(ms)) return ''
+  const [h, m] = nowKST(ms).time.split(':').map(Number)
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(m)}`
+}
+
 export function addDays(iso: string, n: number): string {
   return fromUTC(toUTC(iso) + n * DAY)
 }

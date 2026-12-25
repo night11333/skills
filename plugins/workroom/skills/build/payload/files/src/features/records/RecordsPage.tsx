@@ -1,22 +1,30 @@
-// 'now' 메뉴의 화면: 기록 목록, 새 기록 넣기, 기록 열어 고치기, 확인, 지우기
-import { Plus } from 'lucide-react'
+// 'now' 메뉴의 화면: 기록 목록, 새 기록 넣기, 기록 열어 고치기, 확인, 지우기. 캘린더에 올리는 메뉴면 '캘린더에 모두 올리기'도 있다.
+import { CalendarArrowUp, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, Card, Checkbox, Empty, ErrorNote, Loading, PageHeader, Toolbar, useToast } from '@/components/ui'
+import { GoogleOffNote } from '@/components/GoogleOffNote'
+import { Button, Card, Checkbox, Empty, ErrorNote, Loading, PageHeader, Toolbar, useConfirm, useToast } from '@/components/ui'
 import type { NowMenu } from '@/domain/config'
+import { pushAllText, type Why } from '@/domain/google'
 import { sortRecords, type RecordRow } from '@/domain/records'
 import { LIST_LIMIT, useRecords, useUpdateRecord } from '@/lib/data'
 import { RecordForm } from './RecordForm'
 import { RecordItem } from './parts'
+import { useCalendarSync } from './useCalendarSync'
 
 export function RecordsPage({ menu }: { menu: NowMenu }) {
   const toast = useToast()
+  const confirm = useConfirm()
   const records = useRecords(menu.key)
   const update = useUpdateRecord()
+  const calendar = useCalendarSync(menu)
   const [onlyWaiting, setOnlyWaiting] = useState(false)
   /** 열려 있는 창: 고치는 기록, 새 기록('new'), 닫힘(null) */
   const [editing, setEditing] = useState<RecordRow | 'new' | null>(null)
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
+  const [pushingAll, setPushingAll] = useState(false)
+  /** '모두 올리기'를 눌렀는데 구글이 연결되지 않았으면 그 까닭. 목록 위에 안내를 보인다. */
+  const [calendarOff, setCalendarOff] = useState<Why | null>(null)
   const [params, setParams] = useSearchParams()
   const openId = params.get('open')
 
@@ -38,11 +46,25 @@ export function RecordsPage({ menu }: { menu: NowMenu }) {
     try {
       await update.mutateAsync({ id: record.id, patch: { confirmed: true } })
       toast.ok('확인했어요.')
+      calendar.push(record.id)
     } catch (e) {
       toast.err(e instanceof Error ? e.message : String(e))
     } finally {
       setConfirmingId(null)
     }
+  }
+
+  async function pushAll() {
+    const ok = await confirm({ title: '구글 캘린더에 모두 올릴까요?', message: `'${menu.label}' 메뉴에서 확인한 기록을 구글 캘린더에 종일 일정으로 올려요.\n이미 올린 기록은 새로 만들지 않고 고쳐요.`, ok: '올리기' })
+    if (!ok) return
+    setPushingAll(true)
+    setCalendarOff(null)
+    const result = await calendar.pushAll()
+    setPushingAll(false)
+    if (!result) return
+    if (result.state === 'ok') toast.ok(pushAllText(result.data))
+    else if (result.state === 'off') setCalendarOff(result.why)
+    else toast.err(result.message)
   }
 
   return (
@@ -58,7 +80,13 @@ export function RecordsPage({ menu }: { menu: NowMenu }) {
       />
       <Toolbar>
         <Checkbox checked={onlyWaiting} onChange={setOnlyWaiting} label={`확인하지 않은 것만 보기${waitingCount > 0 ? ` (${waitingCount}개)` : ''}`} />
+        {calendar.on && (
+          <Button size="sm" className="ml-auto" loading={pushingAll} icon={<CalendarArrowUp className="h-4 w-4" />} onClick={() => void pushAll()}>
+            캘린더에 모두 올리기
+          </Button>
+        )}
       </Toolbar>
+      {calendarOff && <GoogleOffNote service="calendar" why={calendarOff} className="mb-3" />}
       <ErrorNote error={records.error} className="mb-3" />
       <Card>
         {records.isLoading ? (

@@ -1,7 +1,7 @@
 {
   "name": "kakao-connect",
-  "version": "0.2.0",
-  "description": "카카오톡 나에게 보내기를 연결합니다. 카카오 개발자 화면을 작업용 브라우저(Playwright)로 안내하고, 키는 입력 창으로 받아 리다이렉트 URI 를 알려 준 뒤, 내 PC 에서 토큰을 받아 .env 에 저장하고 시험 카톡을 보냅니다. bizlic-home 홈페이지면 새 상담이 올 때 홈페이지 서버가 카톡을 보내게 잇습니다.",
+  "version": "0.3.0",
+  "description": "카카오톡 나에게 보내기를 연결합니다. 카카오 개발자 화면을 작업용 브라우저(Playwright)로 안내하고, 키는 입력 창으로 받아 리다이렉트 URI 를 알려 준 뒤, 내 PC 에서 토큰을 받아 .env 에 저장하고 시험 카톡을 보냅니다. bizlic-home 홈페이지면 새 상담이 올 때 홈페이지 서버가 카톡을 보내게 잇습니다. workroom 업무 프로그램이면 매일 아침 오늘 챙길 건수를 카톡으로 보내게 잇습니다.",
   "author": {
     "name": "night11333",
     "url": "https://github.com/night11333"
