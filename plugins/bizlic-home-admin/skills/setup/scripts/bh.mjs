@@ -19,7 +19,10 @@
 //   import-content <폴더> [--again]     content 폴더의 사이트 정보와 글을 DB 로 옮긴다
 //   backup <폴더>                       사이트 정보, 글, 상담을 .bizlic-home/backups 에 내려받는다
 //   writer-seed <폴더> <seed.json>      글쓰기 설정과 주제를 넣는다. 이미 있는 값은 두고 빈 칸만 채운다
-//   writer-next <폴더> [--scheduled] [--peek]  다음에 쓸 주제와 설정을 JSON 으로 보여 주고 그 주제를 잡아 둔다. --scheduled 는 예약 작업이 부를 때(오늘 쓸지도 알려 준다)
+//   writer-next <폴더> [--scheduled] [--peek]  다음에 쓸 주제와 설정을 JSON 으로 보여 주고 그 주제를 잡아 둔다. --scheduled 는 일꾼이 부를 때(오늘 쓸지도 알려 준다). --check 를 더하면 주제를 잡지 않고 쓸 때인지만 본다
+//   writer-note <폴더> <한 줄>          일꾼이 확인한 시각과 결과를 관리 화면이 볼 수 있게 적는다
+//   writer-release <폴더> <주제 번호>   글을 시작하지 못했을 때 잡아 둔 주제와 오늘 시작한 횟수를 되돌린다
+//   writer-alert <폴더> <한 줄>         카톡 알림이 연결돼 있으면 나에게 한 줄을 보낸다
 //   writer-mode <폴더> [off|laptop|server] [--ack]  글쓰기 방식을 보거나 바꾼다. server 는 요금 안내를 확인한 뒤 --ack 를 붙인다
 //   writer-cron <폴더> status|on|off    홈페이지 자동 글쓰기(서버가 씀) 예약을 수파베이스에 걸거나 푼다
 //   writer-save <폴더> <초안.md> [--topic <번호>]  초안을 자동 검사한 뒤 숨긴 글로 저장한다
@@ -63,7 +66,7 @@ const DRY = flags.has('--dry')
 const JSON_OUT = flags.has('--json')
 const cmd = positional[0]
 
-const COMMAND_NAMES = 'scan|state|features|gitignore|github|vercel|supabase|sql|schema|signup-off|admin-user|admin-user-clean|secret|inquiry-open|import-content|backup|writer-seed|writer-next|writer-save|writer-mode|writer-cron|check|restore'
+const COMMAND_NAMES = 'scan|state|features|gitignore|github|vercel|supabase|sql|schema|signup-off|admin-user|admin-user-clean|secret|inquiry-open|import-content|backup|writer-seed|writer-next|writer-note|writer-release|writer-alert|writer-save|writer-mode|writer-cron|check|restore'
 const USAGE = `쓰는 법: node bh.mjs <${COMMAND_NAMES}> <홈페이지 폴더> [값] [--dry] [--json]`
 
 // 정해진 이름. references/contract.md 와 같아야 한다.
@@ -1797,9 +1800,11 @@ const sqlQuote = (v) => `'${String(v).replace(/'/g, "''")}'`
 const scheduleMode = (settings) => (settings?.schedule_mode === undefined ? 'legacy' : ['off', 'laptop', 'server'].includes(settings.schedule_mode) ? settings.schedule_mode : 'off')
 const MODE_WORD = { legacy: '노트북 자동 글쓰기(옛 설정)', off: '직접 시키기(예약 없음)', laptop: '노트북 자동 글쓰기', server: '홈페이지 자동 글쓰기(서버가 씀)' }
 const CLAIM_MINUTES = 30
-/** 노트북이 주제를 잡은 지 이 시간이 안 됐으면 아직 쓰는 중으로 본다. 한 시간마다 확인하는 예약 작업이 쓰는 도중에 한 편을 더 시작하지 않게 한다 */
+/** 노트북이 주제를 잡은 지 이 시간이 안 됐으면 아직 쓰는 중으로 본다. 10분마다 확인하는 일꾼이 쓰는 도중에 한 편을 더 시작하지 않게 한다 */
 const BUSY_MINUTES = 50
 const CRON_JOB = 'bh-writer-tick'
+const KAKAO_AUTH = testBase('BH_KAKAO_AUTH', 'https://kauth.kakao.com')
+const KAKAO_API = testBase('BH_KAKAO_API', 'https://kapi.kakao.com')
 
 async function writerSeed(project, rest_) {
   const arg = rest_[0]
@@ -1884,7 +1889,7 @@ async function noteLaptop(project, env, settings, note) {
   }
 }
 
-/** 예약 작업이 불렀을 때 지금 쓸지 정한다. 예약 작업은 한 시간마다 돌고, 방식, 요일, 시각, 편수는 모두 관리 화면의 값을 읽는다 */
+/** 일꾼이 불렀을 때 지금 쓸지 정한다. 일꾼은 10분마다 돌고, 방식, 요일, 시각, 편수는 모두 관리 화면의 값을 읽는다 */
 async function scheduledPlan(project, env, settings) {
   const mode = scheduleMode(settings)
   if (mode === 'server') return { run: false, count: 0, reason: '홈페이지 자동 글쓰기가 켜져 있어요. 글은 서버가 써요. 노트북 자동 글쓰기는 쓰지 않고 끝내요.' }
@@ -1907,7 +1912,7 @@ async function scheduledPlan(project, env, settings) {
   if (Array.isArray(busy.data) && busy.data.length) return { run: false, count: 0, reason: '노트북이 지금 다른 대화에서 글을 쓰는 중이에요.' }
   // 저장하지 못하고 끝나는 일이 되풀이될 때 하루 종일 다시 쓰지 않게 막는다
   const tries = readState(project).laptopTries
-  if (tries?.date === kstDate() && tries.n >= count * 2) return { run: false, count: 0, reason: `오늘 ${tries.n}번 시작했지만 다 저장하지 못했어요. 오늘은 더 시작하지 않아요. 클로드 앱의 실행 기록을 봐 주세요.` }
+  if (tries?.date === kstDate() && tries.n >= count * 2) return { run: false, count: 0, stuck: true, reason: `오늘 ${tries.n}번 시작했지만 다 저장하지 못했어요. 오늘은 더 시작하지 않아요. 채팅에 "글쓰기 일꾼 상태 보여 줘"라고 보내 까닭을 봐 주세요.` }
   return { run: true, count: left, reason: '' }
 }
 
@@ -1939,6 +1944,10 @@ async function writerNext(project) {
   const recent = (await rest(env, 'GET', `/rest/v1/${tableName(project, 'posts')}?select=title&order=created_at.desc&limit=20`, { fake: [] })).data ?? []
   const out = { month, schedule_mode: mode, schedule_mode_word: MODE_WORD[mode] }
   if (flags.has('--scheduled')) out.scheduled = await scheduledPlan(project, env, settings)
+  if (out.scheduled && flags.has('--check')) {
+    if (out.scheduled.run && !all.length) out.scheduled = { run: false, count: 0, reason: '쓸 주제가 없어요. 주제를 더해 주세요.' }
+    return log(JSON.stringify(out, null, 2))
+  }
   let topic = ordered[0] ?? null
   if (out.scheduled && !out.scheduled.run) topic = null
   else if (topic && !flags.has('--peek')) {
@@ -1953,8 +1962,63 @@ async function writerNext(project) {
     }
     await noteLaptop(project, env, settings, !out.scheduled.run ? out.scheduled.reason : topic ? '글을 쓰기 시작했어요.' : all.length ? '남은 주제를 다른 곳에서 쓰는 중이에요.' : '쓸 주제가 없어요. 주제를 더해 주세요.')
   }
+  const cats = (await rest(env, 'GET', `/rest/v1/${tableName(project, 'post_categories')}?select=name&order=id.asc`, { ok: [400, 404], fake: [] })).data
+  out.categories = Array.isArray(cats) ? cats.map((c) => c.name) : []
   Object.assign(out, { settings, topic, topics_left: all.length, recent_titles: recent.map((p) => p.title) })
   log(JSON.stringify(out, null, 2))
+}
+
+/** 일꾼이 한 번 돌 때마다 부른다. 결과 한 줄에는 키와 고객 정보를 넣지 않는다 */
+async function writerNote(project, rest_) {
+  const note = rest_.join(' ').replace(/\s+/g, ' ').trim().slice(0, 300)
+  if (!note) fail('적을 말을 한 줄 주세요.')
+  const env = needKeys(project, ...LOCAL_SUPABASE)
+  await noteLaptop(project, env, await readWriterSettings(project, env), note)
+  log('확인한 시각과 결과를 적었어요.')
+}
+
+/** 로그인이 끝났거나 사용 한도에 닿아 글을 시작하지 못했을 때 부른다. 되돌리지 않으면 오늘 시작한 횟수만 닳는다 */
+async function writerRelease(project, rest_) {
+  const id = String(rest_[0] ?? '')
+  if (!/^[\w-]+$/.test(id)) fail('주제 번호를 주세요. 예: node bh.mjs writer-release . 3')
+  const env = needKeys(project, ...LOCAL_SUPABASE)
+  await rest(env, 'PATCH', `/rest/v1/${tableName(project, 'writer_topics')}?id=eq.${encodeURIComponent(id)}&used_at=is.null&claimed_by=eq.laptop`, { body: { claimed_at: null, claimed_by: null }, headers: { Prefer: 'return=minimal' }, ok: [400, 404] })
+  const tries = readState(project).laptopTries
+  writeState(project, { laptopRun: null, ...(tries?.date === kstDate() ? { laptopTries: { ...tries, n: Math.max(0, tries.n - 1) } } : {}) })
+  log(`주제 ${id} 번을 풀었어요.`)
+}
+
+/** 카톡 알림. 홈페이지 서버와 같은 표(kakao_tokens)와 같은 모양으로 보낸다. 연결돼 있지 않으면 보내지 않고 끝낸다 */
+async function writerAlert(project, rest_) {
+  const text = rest_.join(' ').trim().slice(0, 180)
+  if (!text) fail('보낼 말을 한 줄 주세요.')
+  const env = needKeys(project, ...LOCAL_SUPABASE)
+  const tokens = `/rest/v1/${tableName(project, 'kakao_tokens')}?id=eq.1`
+  const t = (await rest(env, 'GET', `${tokens}&select=*`, { ok: [400, 404], fake: [] })).data?.[0]
+  if (!t?.refresh_token || !t.rest_api_key) return log('카톡 알림이 연결돼 있지 않아 보내지 않았어요.')
+  remember(t)
+  const form = (url, values, headers = {}) => http('카카오', 'POST', url, { raw: { body: new URLSearchParams(values).toString(), label: '알림' }, headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8', ...headers }, ok: [400, 401, 403] })
+  let detail = 'sent'
+  let access = t.access_token
+  if (!access || !(Date.parse(t.access_expires_at ?? '') > Date.now() + 600000)) {
+    const r = await form(`${KAKAO_AUTH}/oauth/token`, { grant_type: 'refresh_token', client_id: t.rest_api_key, refresh_token: t.refresh_token, ...(t.client_secret ? { client_secret: t.client_secret } : {}) })
+    access = r.status === 200 ? r.data?.access_token : null
+    if (access) {
+      remember(r.data)
+      const at = (sec) => new Date(Date.now() + Number(sec) * 1000).toISOString()
+      const row = { access_token: access, access_expires_at: at(r.data.expires_in), updated_at: new Date().toISOString() }
+      if (r.data.refresh_token) Object.assign(row, { refresh_token: r.data.refresh_token, refresh_expires_at: at(r.data.refresh_token_expires_in) })
+      await rest(env, 'PATCH', tokens, { body: row, headers: { Prefer: 'return=minimal' } })
+    } else detail = `refresh ${r.status}`
+  }
+  if (access) {
+    const url = `${siteUrl(project) ?? ''}/admin/writer`
+    const template = { object_type: 'text', text, link: { web_url: url, mobile_web_url: url }, button_title: '관리 화면 열기' }
+    const r = await form(`${KAKAO_API}/v2/api/talk/memo/default/send`, { template_object: JSON.stringify(template) }, { Authorization: `Bearer ${access}` })
+    if (r.status !== 200 || r.data?.result_code !== 0) detail = `send ${r.status} ${r.data?.code ?? ''}`.trim()
+  }
+  await rest(env, 'POST', `/rest/v1/${tableName(project, 'notify_log')}`, { body: { kind: 'writer', ok: detail === 'sent', detail }, headers: { Prefer: 'return=minimal' }, ok: [400, 404] })
+  log(detail === 'sent' ? '카톡으로 알렸어요.' : `카톡으로 알리지 못했어요(${detail}).`)
 }
 
 function guideLimits(guide) {
@@ -2169,8 +2233,8 @@ async function writerMode(project, rest_) {
   }
   await rest(env, 'PATCH', `/rest/v1/${tableName(project, 'writer_settings')}?id=eq.1`, { body, headers: { Prefer: 'return=minimal' } })
   log(`${DRY ? '[dry] ' : '✅ '}글쓰기 방식을 '${MODE_WORD[want]}'(으)로 바꿨어요.`)
-  if (want === 'laptop') log('클로드 앱의 예약 작업(자동 글쓰기)이 한 시간마다 확인해요. 요일, 시각, 편수는 관리 화면에서만 바꾸면 돼요.')
-  if (want === 'server') log('노트북의 예약 작업이 남아 있어도 글을 두 번 쓰지 않아요(예약으로 돈 노트북은 쓰지 않고 끝내요). 네이버 올리기는 노트북이 켜져 있을 때 올라가요.')
+  if (want === 'laptop') log('노트북의 글쓰기 일꾼이 10분마다 확인해요. 요일, 시각, 편수는 관리 화면에서만 바꾸면 돼요.')
+  if (want === 'server') log('글쓰기 일꾼이 켜져 있어도 글을 두 번 쓰지 않아요(이 방식일 때 일꾼은 글을 쓰지 않아요). 네이버 올리기는 노트북이 켜져 있을 때 올라가요.')
   if (want === 'off') log('예약으로는 글을 쓰지 않아요. 직접 시킨 글과 글쓰기 버튼은 그대로 돼요.')
   writeState(project, { scheduleMode: want })
 }
@@ -2276,6 +2340,9 @@ const COMMANDS = {
   backup,
   'writer-seed': writerSeed,
   'writer-next': writerNext,
+  'writer-note': writerNote,
+  'writer-release': writerRelease,
+  'writer-alert': writerAlert,
   'writer-save': writerSave,
   'writer-mode': writerMode,
   'writer-cron': writerCron,

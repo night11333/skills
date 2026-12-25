@@ -15,7 +15,7 @@
   python naver_blog.py list                        공개됐고 네이버에 아직 안 올린 글 보기
   python naver_blog.py post next --dry-run         올릴 차례인 첫 글을 붙여 넣고 점검까지만 (발행 안 함)
   python naver_blog.py post <글 번호> [--dry-run]  한 편 올리기 (--dry-run 이면 발행 안 함)
-  python naver_blog.py drain                       올릴 차례인 글을 한 편씩 모두 올리고 끝냄 (예약 작업이 부름)
+  python naver_blog.py drain                       올릴 차례인 글을 한 편씩 모두 올리고 끝냄 (--max=1 이면 한 편만, --quiet 면 올릴 글이 없을 때 기록하지 않음. 글쓰기 일꾼이 부름)
   python naver_blog.py status                      멈춤 까닭, 최근 실패, 최근 화면 사진, 기록 마지막 줄
   python naver_blog.py resume                      멈춤(로그인·보안 문자 등) 풀기
 
@@ -1186,21 +1186,22 @@ def run_post(cfg, target, dry_run):
     return 0
 
 
-def run_drain(cfg):
-    """올릴 차례인 글을 한 편씩 모두 올리고 끝낸다 (예약 작업이 부른다). 멈추면 까닭을 남기고 끝낸다.
+def run_drain(cfg, limit=None, quiet=False):
+    """올릴 차례인 글을 한 편씩 올리고 끝낸다 (글쓰기 일꾼은 10분마다 한 편씩 부른다). 멈추면 까닭을 남기고 끝낸다.
     로그인·보안 문자로 멈췄으면 사람이 그 창에서 풀어야 하므로 크롬을 닫지 않는다."""
     state = load_state()
     pause = paused(cfg, state)
+    say = print if quiet else log  # 10분마다 같은 말이 기록에 쌓이지 않게 한다
     if pause:
-        log("멈춰 있어 올리지 않습니다: " + pause["reason"] + (" (사람이 풀어야 함: resume)" if pause.get("until") is None else f" ({pause['until']} 까지)"))
+        say("멈춰 있어 올리지 않습니다: " + pause["reason"] + (" (사람이 풀어야 함: resume)" if pause.get("until") is None else f" ({pause['until']} 까지)"))
         return 1
     rows = candidates(cfg, state)
     waiting = [str(r["id"]) for r in rows if not r["thumbnail"]]
     if waiting:
-        log(f"네이버 썸네일이 아직 없어 기다리는 글: {', '.join(waiting)}")
-    rows = [r for r in rows if r["thumbnail"]]
+        say(f"네이버 썸네일이 아직 없어 기다리는 글: {', '.join(waiting)}")
+    rows = [r for r in rows if r["thumbnail"]][:limit]
     if not rows:
-        log("올릴 글이 없습니다")
+        say("올릴 글이 없습니다")
         return 0
     posted, code = 0, 0
     for n, row in enumerate(rows):
@@ -1377,7 +1378,8 @@ def main(argv):
                 print("다른 올리기가 돌고 있습니다")
                 return 3
             try:
-                return run_drain(cfg)
+                limit = next((int(a[6:]) for a in argv if re.fullmatch(r"--max=[1-9]\d*", a)), None)
+                return run_drain(cfg, limit, "--quiet" in argv)
             finally:
                 release_lock()
         print(__doc__)
