@@ -58,7 +58,7 @@ claude plugin uninstall <스킬 이름>@night11333-skills
 3. 검사한다: `claude plugin validate . --strict`, `claude plugin validate ./plugins/<스킬 이름> --strict`
 4. 스킬을 고칠 때마다 그 스킬의 `plugin.json`에서 `version`을 올린다. 버전이 그대로면 이미 설치한 사람에게 바뀐 내용이 전달되지 않는다.
 5. keys·kakao-connect·law-mcp 는 같은 공통 부품(`shared/mx_common.py`: 키 입력 창, 작업용 브라우저)을 쓴다. 원본만 고치고 `python tools/sync_common.py` 로 세 스킬에 복사한다. `--check` 를 붙이면 사본이 원본과 같은지만 본다.
-6. bizlic-home 스킬 다섯 개는 같은 도구와 약속 문서(`shared/bizlic-home/`)를 쓴다. 원본만 고치고 `node tools/sync_bizlic_home.mjs` 로 다섯 스킬에 복사한다. ai-connect 에는 키를 받는 도구(`bh.mjs`)만 복사된다. `--check` 를 붙이면 사본이 원본과 같은지만 본다. 이 스킬들에는 홈페이지 코드를 넣지 않는다. 만들 것의 약속, 순서, 점검 방법만 넣는다.
+6. bizlic-home 스킬 다섯 개는 같은 도구와 약속 문서(`shared/bizlic-home/`)를 쓴다. 원본만 고치고 `node tools/sync_bizlic_home.mjs` 로 다섯 스킬에 복사한다. ai-connect 에는 키를 받는 도구(`bh.mjs`)만 복사된다. ai-connect 의 `vite/` 폴더(바이트 프로그램용 도구와 바탕 파일)는 복사 대상이 아니므로 그 스킬에서 직접 고친다. `--check` 를 붙이면 사본이 원본과 같은지만 본다. 이 스킬들에는 홈페이지 코드를 넣지 않는다. 만들 것의 약속, 순서, 점검 방법만 넣는다.
 7. 이 저장소는 공개 저장소다. 고객 정보·사무소 내부 자료·비밀번호처럼 공개하면 안 되는 내용이 든 스킬은 넣지 않는다.
 
 ## 라이선스
