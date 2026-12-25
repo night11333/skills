@@ -14,7 +14,8 @@
 //   signup-off <폴더>                   새 가입을 끈다
 //   admin-user <폴더> <이메일> [--reset] 관리자 계정을 만들고 명단(admins)에 넣는다. 임시 비밀번호는 .env.local 에만 적는다
 //   admin-user-clean <폴더>             .env.local 의 임시 비밀번호 줄을 지운다
-//   secret <폴더> <이름> [--again]      키 입력 창을 띄워 ANTHROPIC_API_KEY 또는 OPENAI_API_KEY 를 받아 .env 에 적는다
+//   secret <폴더> <이름> [--again]      키 입력 창을 띄워 ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY 가운데 하나를 받아 .env 에 적는다
+//   secret-push <폴더>                  .env 의 AI 키를 이 폴더와 이어진 버셀 프로젝트의 비밀 값 칸에 넣는다(배포는 하지 않는다)
 //   inquiry-open <폴더> on|off          상담 접수를 켜거나 끈다. 켜기는 잠금 점검을 통과한 뒤에만 된다
 //   import-content <폴더> [--again]     content 폴더의 사이트 정보와 글을 DB 로 옮긴다
 //   backup <폴더>                       사이트 정보, 글, 상담을 .bizlic-home/backups 에 내려받는다
@@ -25,7 +26,10 @@
 //   writer-alert <폴더> <한 줄>         카톡 알림이 연결돼 있으면 나에게 한 줄을 보낸다
 //   writer-mode <폴더> [off|laptop|server] [--ack]  글쓰기 방식을 보거나 바꾼다. server 는 요금 안내를 확인한 뒤 --ack 를 붙인다
 //   writer-cron <폴더> status|on|off    홈페이지 자동 글쓰기(서버가 씀) 예약을 수파베이스에 걸거나 푼다
-//   writer-save <폴더> <초안.md> [--topic <번호>]  초안을 자동 검사한 뒤 숨긴 글로 저장한다
+//   writer-check <폴더> <초안.md>       저장하지 않고 자동 검사만 한다. 걸린 것이 있으면 끝나는 번호가 4 다
+//   writer-save <폴더> <초안.md> [--topic <번호>] [--post <글 번호>]  초안을 자동 검사한 뒤 저장한다. --post 는 숨긴 글을 고친 내용으로 바꾼다
+//   writer-open <폴더> [글 번호]        숨긴 글을 고칠 수 있게 파일로 꺼낸다. 번호가 없으면 숨긴 글 목록을 보여 준다
+//   writer-unfixed <폴더> [review|drop]  고치지 못한 내용이 있을 때 할 일을 보거나 바꾼다(review: 내가 확인, drop: 빼고 올리기)
 //   check <폴더> ..., restore <폴더> ...  점검과 되돌리기. bh-check.mjs 가 맡는다
 // --dry 를 붙이면 밖으로 요청을 보내지 않고 파일도 고치지 않는다. 보낼 요청만 보여 준다.
 // 키와 비밀번호는 화면에 내지 않는다. .env 와 .env.local 은 이름만 확인한다.
@@ -44,7 +48,7 @@ const REFS = resolve(HERE, '..', 'references')
 // ---------------------------------------------------------------------------
 
 const argv = process.argv.slice(2)
-const VALUE_FLAGS = new Set(['--topic'])
+const VALUE_FLAGS = new Set(['--topic', '--post'])
 const NO_FOLDER = new Set(['features'])
 const flags = new Set()
 const flagValues = {}
@@ -66,13 +70,13 @@ const DRY = flags.has('--dry')
 const JSON_OUT = flags.has('--json')
 const cmd = positional[0]
 
-const COMMAND_NAMES = 'scan|state|features|gitignore|github|vercel|supabase|sql|schema|signup-off|admin-user|admin-user-clean|secret|inquiry-open|import-content|backup|writer-seed|writer-next|writer-note|writer-release|writer-alert|writer-save|writer-mode|writer-cron|check|restore'
+const COMMAND_NAMES = 'scan|state|features|gitignore|github|vercel|supabase|sql|schema|signup-off|admin-user|admin-user-clean|secret|secret-push|inquiry-open|import-content|backup|writer-seed|writer-next|writer-note|writer-release|writer-alert|writer-open|writer-check|writer-save|writer-unfixed|writer-mode|writer-cron|check|restore'
 const USAGE = `쓰는 법: node bh.mjs <${COMMAND_NAMES}> <홈페이지 폴더> [값] [--dry] [--json]`
 
 // 정해진 이름. references/contract.md 와 같아야 한다.
 const SB_NAME = 'homepage'
 const REGION = 'ap-northeast-2' // 서울
-const ENV_KNOWN = ['GITHUB_TOKEN', 'VERCEL_TOKEN', 'SUPABASE_ACCESS_TOKEN', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']
+const ENV_KNOWN = ['GITHUB_TOKEN', 'VERCEL_TOKEN', 'SUPABASE_ACCESS_TOKEN', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY']
 const LOCAL_KNOWN = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY', 'NEXT_PUBLIC_SITE_URL', 'ADMIN_TEMP_PASSWORD']
 const LOCAL_SUPABASE = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY']
 const PUBLIC_ALLOWED = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'NEXT_PUBLIC_SITE_URL']
@@ -89,6 +93,7 @@ const BACKUP_TABLES = [
 const SECRET_KINDS = {
   ANTHROPIC_API_KEY: { label: 'Claude API 키', prefix: 'sk-ant-' },
   OPENAI_API_KEY: { label: 'OpenAI API 키', prefix: 'sk-' },
+  GEMINI_API_KEY: { label: '제미나이 API 키', prefix: '' }, // 구글이 앞머리를 정해 알리지 않는다
 }
 
 // 시험할 때만 쓰는 주소 바꾸기. 내 컴퓨터(127.0.0.1, localhost) 주소만 받는다.
@@ -106,6 +111,7 @@ const GH = testBase('BH_GITHUB_API', 'https://api.github.com')
 const VC = testBase('BH_VERCEL_API', 'https://api.vercel.com')
 const ANTHROPIC = testBase('BH_ANTHROPIC_API', 'https://api.anthropic.com')
 const OPENAI = testBase('BH_OPENAI_API', 'https://api.openai.com')
+const GEMINI = testBase('BH_GEMINI_API', 'https://generativelanguage.googleapis.com')
 // 시험할 때만: 올릴 곳을 내 컴퓨터의 폴더(file://)로 바꾼다
 const GH_GIT = /^file:\/\//.test(process.env.BH_GITHUB_GIT ?? '') ? process.env.BH_GITHUB_GIT.replace(/\/+$/, '') : 'https://github.com'
 
@@ -1056,12 +1062,12 @@ async function vercel(project) {
   const isLocalUrl = (v) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])/i.test(v ?? '')
   const siteBefore = keyState(local, 'NEXT_PUBLIC_SITE_URL') === 'ok' && /^https?:\/\//.test(local.NEXT_PUBLIC_SITE_URL) && !isLocalUrl(local.NEXT_PUBLIC_SITE_URL) ? local.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, '') : null
   const publicNames = Object.keys(local).filter((k) => k.startsWith('NEXT_PUBLIC_') && keyState(local, k) === 'ok' && (k !== 'NEXT_PUBLIC_SITE_URL' || siteBefore))
-  const risky = publicNames.filter((k) => /SECRET|SERVICE_ROLE|TOKEN|PASSWORD|ANTHROPIC|OPENAI|KAKAO_(REST|CLIENT|ACCESS|REFRESH)/i.test(k))
+  const risky = publicNames.filter((k) => /SECRET|SERVICE_ROLE|TOKEN|PASSWORD|ANTHROPIC|OPENAI|GEMINI|KAKAO_(REST|CLIENT|ACCESS|REFRESH)/i.test(k))
   if (risky.length) log(`⚠️ 이름이 NEXT_PUBLIC_ 인데 비밀 값처럼 보여서 버셀에 넣지 않았어요: ${risky.join(', ')}. NEXT_PUBLIC_ 값은 방문자에게 보여요.`)
   const publicVars = publicNames.filter((k) => !risky.includes(k)).map((key) => ({ key, value: local[key], type: 'encrypted', target }))
   if (DRY && !publicVars.length) publicVars.push({ key: 'NEXT_PUBLIC_SUPABASE_URL', value: '<값>', type: 'encrypted', target })
   const secretVars = []
-  for (const [key, from] of [['SUPABASE_SECRET_KEY', local], ['WRITER_CRON_SECRET', local], ['ANTHROPIC_API_KEY', dotenv], ['OPENAI_API_KEY', dotenv]]) if (keyState(from, key) === 'ok') secretVars.push({ key, value: from[key], type: 'sensitive', target })
+  for (const [key, from] of [['SUPABASE_SECRET_KEY', local], ['WRITER_CRON_SECRET', local], ...Object.keys(SECRET_KINDS).map((k) => [k, dotenv])]) if (keyState(from, key) === 'ok') secretVars.push({ key, value: from[key], type: 'sensitive', target })
   const envUrl = withScope(`/v10/projects/${proj.id}/env?upsert=true`)
   if (publicVars.length) await vcApi(env, 'POST', envUrl, { body: publicVars })
   if (secretVars.length) {
@@ -1478,6 +1484,15 @@ async function liveCheck(name, key) {
     const ids = (r.data?.data ?? []).map((m) => m.id).filter(Boolean).slice(0, 5)
     return { ok: true, lines: [`쓸 수 있는 모델: ${ids.join(', ') || '목록이 비어 있어요'}`] }
   }
+  if (name === 'GEMINI_API_KEY') {
+    const r = await http('제미나이 API', 'GET', `${GEMINI}/v1beta/models?pageSize=1000`, { headers: { 'x-goog-api-key': key }, ok: [400, 401, 403, 404, 429, 500, 503], fake: { models: [{ name: 'models/gemini-dry-flash', supportedGenerationMethods: ['generateContent'] }] } })
+    // 틀린 키에 구글은 401 이 아니라 400(API_KEY_INVALID)으로 답한다
+    if (r.status === 400 && /API_KEY_INVALID/.test(typeof r.data === 'string' ? r.data : JSON.stringify(r.data ?? ''))) return { ok: false, reason: '키가 틀렸거나 꺼져 있어요. 방금 만든 키면 1분쯤 뒤에 다시 넣어 주세요.' }
+    if (r.status !== 200) return { ok: false, reason: bad(r.status) }
+    const ids = (r.data?.models ?? []).filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent')).map((m) => String(m.name ?? '').replace(/^models\//, ''))
+    const text = ids.filter((id) => /^gemini-.*flash/.test(id) && !/image|tts|audio|live|preview|exp/.test(id))
+    return { ok: true, lines: [`글을 쓰는 모델: ${(text.length ? text : ids).slice(0, 8).join(', ') || '목록이 비어 있어요'}`] }
+  }
   const r = await http('OpenAI API', 'GET', `${OPENAI}/v1/models`, { token: key, ok: [400, 401, 403, 404, 429, 500], fake: { data: [{ id: 'gpt-image-dry' }] } })
   if (r.status !== 200) return { ok: false, reason: bad(r.status) }
   const has = (r.data?.data ?? []).some((m) => String(m.id ?? '').startsWith('gpt-image'))
@@ -1494,7 +1509,7 @@ button{margin-top:20px;width:100%;font-size:16px;padding:12px;border:0;border-ra
 button:disabled{background:#99b}.msg{margin-top:14px;font-weight:600;line-height:1.5}.bad{color:#c62828}.good{color:#1b7f3b}
 </style></head><body><main>
 <h1>${kind.label} 넣기</h1>
-<p>${kind.label}를 아래 칸에 붙여 넣어 주세요. 보통 ${kind.prefix} 로 시작해요.<br>이 창에 넣은 키는 채팅에 나오지 않아요. 내 컴퓨터의 .env 파일에만 저장돼요.</p>
+<p>${kind.label}를 아래 칸에 붙여 넣어 주세요.${kind.prefix ? ` 보통 ${kind.prefix} 로 시작해요.` : ''}<br>이 창에 넣은 키는 채팅에 나오지 않아요. 내 컴퓨터의 .env 파일에만 저장돼요.</p>
 <form id="f"><label for="a">키</label><input id="a" type="password" autocomplete="off" spellcheck="false" required>
 <button id="go">확인하고 저장</button><div id="m" class="msg"></div></form>
 <script>
@@ -1622,6 +1637,26 @@ async function secret(project, rest_) {
 // ---------------------------------------------------------------------------
 // inquiry-open, import-content, backup
 // ---------------------------------------------------------------------------
+
+/** AI 키만 버셀에 넣는다. 홈페이지가 아닌 프로그램에서도 쓴다. 새 값은 다음 배포부터 쓰인다 */
+async function secretPush(project) {
+  const env = needKeys(project, 'VERCEL_TOKEN')
+  const dotenv = readEnvFile(project, '.env')
+  const names = Object.keys(SECRET_KINDS).filter((k) => keyState(dotenv, k) === 'ok')
+  if (!names.length) fail('.env 에 AI 키가 없어요. secret 명령으로 먼저 받아 주세요.')
+  const link = readJsonFile(join(project, '.vercel', 'project.json'))
+  if (!link?.projectId) fail('이 폴더가 버셀 프로젝트와 이어져 있지 않아요(.vercel/project.json 이 없어요). 먼저 버셀에 올려 주세요.')
+  const team = /^team_/.test(link.orgId ?? '') ? `&teamId=${link.orgId}` : ''
+  const put = (type) => vcApi(env, 'POST', `/v10/projects/${link.projectId}/env?upsert=true${team}`, { body: names.map((key) => ({ key, value: dotenv[key], type, target: ['production', 'preview'] })) })
+  try {
+    await put('sensitive')
+  } catch (e) {
+    if (![400, 409, 422].includes(e.status)) throw e
+    await put('encrypted')
+  }
+  log(`${DRY ? '[dry] ' : '✅ '}버셀에 AI 키를 넣었어요(값은 보여 주지 않아요): ${names.join(', ')}`)
+  log('다음에 배포할 때부터 쓰여요.')
+}
 
 async function inquiryOpen(project, rest_) {
   const want = String(rest_[0] ?? '').toLowerCase()
@@ -2097,37 +2132,57 @@ function countAll(text, word) {
   return text.toLowerCase().split(word.toLowerCase()).length - 1
 }
 
-async function writerSave(project, rest_) {
-  const arg = rest_[0]
-  if (!arg) fail('저장할 초안 파일을 주세요. 예: node bh.mjs writer-save . draft.md --topic 3')
+// 점검에서 걸린 것을 고친 뒤에도 고치지 못한 내용이 있을 때 할 일. 칸이 없는 옛 DB 는 review 로 다룬다
+const UNFIXED_WORD = { review: '내가 확인하기', drop: '빼고 올리기' }
+const unfixedMode = (settings) => (settings.unfixed_mode === 'drop' ? 'drop' : 'review')
+/** 내용을 빼서 짧아진 글도 이만큼은 남아 있어야 올린다 */
+const FLOOR_CHARS = 500
+
+function readDraft(project, arg, command) {
+  if (!arg) fail(`초안 파일을 주세요. 예: node bh.mjs ${command} . draft.md`)
   const file = [resolve(arg), join(project, arg)].find((p) => existsSync(p) && statSync(p).isFile())
   if (!file) fail(`${arg} 파일이 없어요.`)
-  const topicId = flagValues['--topic']
-  if (flags.has('--topic') && !/^[\w-]+$/.test(String(topicId ?? ''))) fail('--topic 뒤에 주제 번호를 붙여 주세요. 예: --topic 3')
   const { data, body } = parseFrontMatter(readText(file))
-  const title = String(data.title ?? '').trim()
-  if (!title) fail('초안 머리말에 title 이 없어요.')
+  if (!String(data.title ?? '').trim()) fail('초안 머리말에 title 이 없어요.')
   if (!body) fail('초안에 본문이 없어요.')
-  const env = needKeys(project, ...LOCAL_SUPABASE)
-  const settings = await readWriterSettings(project, env)
-  const posts = tableName(project, 'posts')
+  return { data, body }
+}
 
-  // 자동 검사
+/** 머리말의 목록 칸. 한 줄로 적은 것도 받는다. 쉼표로 나누지 않는다(문장이 들어가는 칸이다). "없음"은 빈 것으로 본다 */
+const sentences = (v) => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map((x) => String(x).replace(/^\s*-\s+/, '').trim()).filter((x) => x && !/^(없음|없어요|해당 없음)\.?$/.test(x))
+
+/** 초안의 자동 검사. findings 는 고쳐야 하는 것, passed 는 내용을 빼서 짧아졌으므로 넘어간 것 */
+function inspectDraft({ data, body }, settings) {
   const lim = guideLimits(settings.guide)
+  const title = String(data.title ?? '').trim()
   const metaTitle = String(data.meta_title ?? '').trim()
   const metaDesc = String(data.meta_description ?? '').trim()
   const sources = [...new Set((Array.isArray(data.sources) ? data.sources.join(' ') : String(data.sources ?? '')).match(/https?:\/\/[^\s,\])>"']+/g) ?? [])]
   const everything = [title, data.summary, body, metaTitle, metaDesc].filter(Boolean).join('\n')
+  const fixed = sentences(data.fixed)
+  const removed = sentences(data.removed)
+  const unsure = [...sentences(data.unsure), ...sentences(data.notes)]
+  const hold = sentences(data.hold).join(' ')
   const findings = []
+  const passed = []
+  const thin = removed.length > 0
   const length = chars(body.replace(/\s/g, ''))
-  if (length < lim.min_chars || length > lim.max_chars) findings.push(`분량: 빈칸을 빼고 ${length}자예요. 기준은 ${lim.min_chars}~${lim.max_chars}자예요.`)
+  if (length > lim.max_chars || length < lim.min_chars) {
+    const line = `분량: 빈칸을 빼고 ${length}자예요. 기준은 ${lim.min_chars}~${lim.max_chars}자예요.`
+    if (thin && length < lim.min_chars && length >= Math.min(FLOOR_CHARS, lim.min_chars)) passed.push(line)
+    else findings.push(line)
+  }
   let fence = false
   let headings = 0
   for (const line of body.split('\n')) {
     if (/^\s*(```|~~~)/.test(line)) fence = !fence
     else if (!fence && /^##\s+\S/.test(line)) headings++
   }
-  if (headings < lim.min_headings || headings > lim.max_headings) findings.push(`소제목: ## 소제목이 ${headings}개예요. 기준은 ${lim.min_headings}~${lim.max_headings}개예요.`)
+  if (headings < lim.min_headings || headings > lim.max_headings) {
+    const line = `소제목: ## 소제목이 ${headings}개예요. 기준은 ${lim.min_headings}~${lim.max_headings}개예요.`
+    if (thin && headings >= 1 && headings < lim.min_headings) passed.push(line)
+    else findings.push(line)
+  }
   for (const w of [...new Set(toList(settings.banned_words))]) {
     const n = countAll(everything, w)
     if (n) findings.push(`금지 표현: '${w}' 가 ${n}번 나와요.`)
@@ -2139,15 +2194,117 @@ async function writerSave(project, rest_) {
   else if (chars(metaDesc) < 80 || chars(metaDesc) > 120) findings.push(`검색용 설명(meta_description)이 ${chars(metaDesc)}자예요. 기준은 80~120자예요.`)
   const dashes = countAll(everything, EM_DASH)
   if (dashes) findings.push(`긴 줄표 문자(U+2014)가 ${dashes}번 나와요. 쉼표나 마침표로 바꿔 주세요.`)
+  return { title, metaTitle, metaDesc, sources, findings, passed, fixed, removed, unsure, hold, clean: !findings.length && !unsure.length && !hold }
+}
 
+/** 글의 '확인할 것'에 적을 말 */
+function reviewNotes(c) {
   const notes = []
-  notes.push(findings.length ? `자동 검사에서 확인할 것 ${findings.length}개` : '자동 검사: 걸린 것 없음')
-  for (const f of findings) notes.push(`- ${f}`)
-  if (sources.length) {
-    notes.push('출처')
-    for (const s of sources) notes.push(`- ${s}`)
+  const part = (head, list) => {
+    if (list.length) notes.push(head, ...list.map((x) => `- ${x}`))
   }
-  if (data.notes) notes.push('글쓴이 메모', String(Array.isArray(data.notes) ? data.notes.map((x) => `- ${x}`).join('\n') : data.notes))
+  if (c.hold) notes.push(`올리지 않은 까닭: ${c.hold}`)
+  part('사람이 확인할 내용(AI 가 맞는지 확인하지 못했어요)', c.unsure)
+  if (c.findings.length) part(`자동 검사에서 걸린 것 ${c.findings.length}개`, c.findings)
+  else notes.push('자동 검사: 걸린 것 없음')
+  part('내용을 빼서 짧아졌지만 넘어간 것', c.passed)
+  part('AI 가 고친 것', c.fixed)
+  part('확인하지 못해 뺀 것', c.removed)
+  part('출처', c.sources)
+  return notes.join('\n')
+}
+
+async function writerCheck(project, rest_) {
+  const draft = readDraft(project, rest_[0], 'writer-check')
+  const env = needKeys(project, ...LOCAL_SUPABASE)
+  const settings = await readWriterSettings(project, env)
+  const c = inspectDraft(draft, settings)
+  if (JSON_OUT) log(JSON.stringify({ clean: c.clean, unfixed_mode: unfixedMode(settings), findings: c.findings, unsure: c.unsure, hold: c.hold, passed: c.passed }, null, 2))
+  else {
+    log(c.findings.length ? `고칠 것 ${c.findings.length}개` : '자동 검사: 걸린 것 없음')
+    for (const x of c.findings) log(`  - ${x}`)
+    if (c.unsure.length) log(`확인하지 못한 채 남은 내용 ${c.unsure.length}개`)
+    for (const x of c.unsure) log(`  - ${x}`)
+    if (c.hold) log(`올리지 않는 까닭: ${c.hold}`)
+    log(`고치지 못한 내용이 있을 때: ${UNFIXED_WORD[unfixedMode(settings)]}`)
+  }
+  if (!c.clean) process.exitCode = 4
+}
+
+/** 숨긴 글을 고칠 수 있게 파일로 꺼낸다. 원본도 따로 남긴다 */
+async function writerOpen(project, rest_) {
+  const env = needKeys(project, ...LOCAL_SUPABASE)
+  const posts = tableName(project, 'posts')
+  const id = rest_[0]
+  if (!id) {
+    const rows = (await rest(env, 'GET', `/rest/v1/${posts}?select=id,title,created_at&status=eq.draft&order=created_at.desc&limit=20`, { fake: [] })).data ?? []
+    if (!rows.length) return log('숨긴 글이 없어요.')
+    log('숨긴 글(새것부터)')
+    for (const p of rows) log(`  ${p.id}번 ${p.title}`)
+    return
+  }
+  if (!/^[\w-]+$/.test(id)) fail('글 번호를 주세요. 예: node bh.mjs writer-open . 12')
+  const p = (await rest(env, 'GET', `/rest/v1/${posts}?select=*&id=eq.${encodeURIComponent(id)}`, { fake: [{ id, title: '<제목>', body: '<본문>', status: 'draft' }] })).data?.[0]
+  if (!p) fail(`${id}번 글이 없어요.`)
+  if (p.status !== 'draft') fail(`${id}번은 공개한 글이에요. 숨긴 글만 고쳐요. 관리 화면에서 숨김으로 바꾼 뒤 다시 해 주세요.`)
+  const line = (k, v) => (v === null || v === undefined || v === '' ? [] : [`${k}: ${String(v).replace(/\s*\n\s*/g, ' ')}`])
+  const notes = String(p.review_notes ?? '')
+  const sources = [...new Set(notes.match(/https?:\/\/[^\s,\])>"']+/g) ?? [])]
+  const text = ['---', ...line('title', p.title), ...line('summary', p.summary), ...line('category', p.category), ...line('keywords', toList(p.keywords).join(', ')), ...line('meta_title', p.meta_title), ...line('meta_description', p.meta_description), ...(sources.length ? ['sources:', ...sources.map((x) => `  - ${x}`)] : []), '---', '', p.body ?? '', ''].join('\n')
+  const dir = join(project, '.bizlic-home', 'drafts')
+  const file = join(dir, `post-${id}.md`)
+  if (!DRY) {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, `post-${id}-before-${new Date(Date.now() + KST).toISOString().slice(0, 19).replace(/[-:]/g, '')}.md`), text)
+    writeFileSync(file, text)
+  }
+  log(`${DRY ? '[dry] ' : '✅ '}${id}번 글을 꺼냈어요: ${relative(project, file).replace(/\\/g, '/')} (고치기 전 원본도 옆에 남겼어요)`)
+  if (notes) log(`지금 적힌 '확인할 것'\n${notes}`)
+}
+
+async function writerUnfixed(project, rest_) {
+  const want = rest_[0]
+  const env = needKeys(project, ...LOCAL_SUPABASE)
+  const settings = await readWriterSettings(project, env)
+  if (settings.unfixed_mode === undefined && !DRY) {
+    if (want) fail('이 설정의 칸(writer_settings.unfixed_mode)이 아직 없어요. 글쓰기 설정 스킬(/bizlic-home-writer:setup)을 다시 실행하면 생겨요.')
+    return log(`고치지 못한 내용이 있을 때: ${UNFIXED_WORD.review}(칸이 아직 없어요. 글쓰기 설정 스킬을 다시 실행하면 고를 수 있어요)`)
+  }
+  if (!want) return log(`고치지 못한 내용이 있을 때: ${UNFIXED_WORD[unfixedMode(settings)]}`)
+  if (!UNFIXED_WORD[want]) fail('review(내가 확인하기)나 drop(빼고 올리기)을 적어 주세요. 예: node bh.mjs writer-unfixed . drop')
+  await rest(env, 'PATCH', `/rest/v1/${tableName(project, 'writer_settings')}?id=eq.1`, { body: { unfixed_mode: want }, headers: { Prefer: 'return=minimal' } })
+  log(`${DRY ? '[dry] ' : '✅ '}고치지 못한 내용이 있을 때 할 일을 '${UNFIXED_WORD[want]}'(으)로 바꿨어요.`)
+  if (want === 'drop' && settings.auto_publish !== true) log('노트북에서 쓴 글은 자동 공개가 꺼져 있어서, 빼고 난 글도 초안으로 저장돼요. 바로 올리려면 관리 화면의 글쓰기 설정에서 자동 공개를 켜요.')
+}
+
+async function writerSave(project, rest_) {
+  const draft = readDraft(project, rest_[0], 'writer-save')
+  const { data, body } = draft
+  const topicId = flagValues['--topic']
+  if (flags.has('--topic') && !/^[\w-]+$/.test(String(topicId ?? ''))) fail('--topic 뒤에 주제 번호를 붙여 주세요. 예: --topic 3')
+  const postId = flagValues['--post']
+  if (flags.has('--post') && !/^[\w-]+$/.test(String(postId ?? ''))) fail('--post 뒤에 글 번호를 붙여 주세요. 예: --post 12')
+  const env = needKeys(project, ...LOCAL_SUPABASE)
+  const settings = await readWriterSettings(project, env)
+  const posts = tableName(project, 'posts')
+
+  const c = inspectDraft(draft, settings)
+  const { title, metaTitle, metaDesc, findings } = c
+  const report = () => {
+    log(c.clean ? '확인할 것: 없음' : `확인할 것 ${findings.length + c.unsure.length + (c.hold ? 1 : 0)}개`)
+    for (const f of [...(c.hold ? [c.hold] : []), ...c.unsure, ...findings]) log(`  - ${f}`)
+    if (c.fixed.length) log(`AI 가 고친 것 ${c.fixed.length}개`)
+    if (c.removed.length) log(`확인하지 못해 뺀 것 ${c.removed.length}개`)
+  }
+
+  // 이미 있는 숨긴 글을 고친 내용으로 바꾼다. 공개는 하지 않고, 사람이 해 둔 공개 전 확인 표시는 지운다
+  if (postId) {
+    const patch = { title, body, summary: String(data.summary ?? '') || null, meta_title: metaTitle || null, meta_description: metaDesc || null, review_notes: reviewNotes(c), checks: {} }
+    const got = (await rest(env, 'PATCH', `/rest/v1/${posts}?id=eq.${encodeURIComponent(postId)}&status=eq.draft`, { body: patch, headers: { Prefer: 'return=representation' }, fake: [{ id: postId }] })).data
+    if (!Array.isArray(got) || !got.length) fail(`${postId}번 숨긴 글이 없어요. 공개한 글은 고치지 않아요.`)
+    log(`${DRY ? '[dry] ' : '✅ '}${postId}번 글을 고친 내용으로 바꿨어요. 숨긴 글 그대로예요.`)
+    return report()
+  }
 
   // 주소 이름(slug)이 겹치지 않게
   const baseSlug = slugify(data.slug || title) || `post-${Date.now()}`
@@ -2155,20 +2312,20 @@ async function writerSave(project, rest_) {
   let slug = baseSlug
   for (let n = 2; taken.has(slug); n++) slug = `${baseSlug}-${n}`
 
-  const row = { slug, title, body, status: 'draft', source: 'claude-code', review_notes: notes.join('\n') }
+  const row = { slug, title, body, status: 'draft', source: 'claude-code', review_notes: reviewNotes(c) }
   if (data.summary) row.summary = String(data.summary)
   if (data.category) row.category = String(data.category)
   if (toList(data.keywords).length) row.keywords = toList(data.keywords)
   if (metaTitle) row.meta_title = metaTitle
   if (metaDesc) row.meta_description = metaDesc
 
-  // 자동 공개(노트북 쪽 설정)가 켜져 있고 검사에서 걸린 것이 없을 때만 공개로 넣는다.
+  // 자동 공개(노트북 쪽 설정)가 켜져 있고, 걸린 것과 확인하지 못한 내용이 남아 있지 않을 때만 공개로 넣는다.
   // 홈페이지 자동 글쓰기를 쓰는 동안 노트북에서 쓴 글은 늘 숨긴 글로 둔다(자동 공개는 방식마다 따로 정한다).
   const autoPublish = settings.auto_publish === true && scheduleMode(settings) !== 'server'
   // 예약으로 쓴 글이 오늘의 공개 시각보다 늦게 끝났으면 다음 회차까지 미루지 않고 지금 공개한다(홈페이지 자동 글쓰기와 같다).
   const lap = readState(project).laptopRun
   const byTask = !!lap && lap.date === kstDate() && String(topicId ?? '') === lap.topic
-  if (autoPublish && findings.length === 0) {
+  if (autoPublish && c.clean) {
     const future = (await rest(env, 'GET', `/rest/v1/${posts}?select=published_at&published_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=200`, { fake: [] })).data ?? []
     const when = byTask && todaySlotPassed(settings.schedule) ? null : nextPublishTime(settings.schedule, future.map((p) => p.published_at).filter(Boolean))
     row.status = 'published'
@@ -2200,15 +2357,14 @@ async function writerSave(project, rest_) {
   log(`${DRY ? '[dry] ' : '✅ '}글을 저장했어요. 번호 ${post.id}, 주소 이름 ${post.slug ?? slug}`)
   log(`상태: ${row.status === 'published' ? `공개(공개 시각 ${row.published_at})` : '숨김(초안)'}${row.status === 'draft' && autoPublish ? '. 자동 공개가 켜져 있지만 확인할 것이 있어 숨겨 두었어요' : ''}${row.status === 'draft' && settings.auto_publish === true && !autoPublish ? '. 홈페이지 자동 글쓰기를 쓰는 동안 노트북에서 쓴 글은 숨긴 글로 둬요' : ''}`)
   if (topicLine) log(topicLine)
-  log(findings.length ? `확인할 것 ${findings.length}개` : '자동 검사: 걸린 것 없음')
-  for (const f of findings) log(`  - ${f}`)
+  report()
 }
 
 // ---------------------------------------------------------------------------
 // writer-mode, writer-cron: 글쓰기 방식
 // ---------------------------------------------------------------------------
 
-const COST_NOTICE = '홈페이지 자동 글쓰기는 한 편 쓸 때마다 클로드 API 요금이 들어요(구독과 따로예요). 검사를 통과한 글은 읽지 않아도 홈페이지에 공개돼요.'
+const COST_NOTICE = '홈페이지 자동 글쓰기는 한 편 쓸 때마다 클로드 API 요금이 들어요(구독과 따로예요). 점검을 통과한 글은 읽지 않아도 홈페이지에 공개돼요.'
 
 async function writerMode(project, rest_) {
   const want = rest_[0]
@@ -2335,6 +2491,7 @@ const COMMANDS = {
   'admin-user': adminUser,
   'admin-user-clean': (p) => adminUserClean(p),
   secret,
+  'secret-push': secretPush,
   'inquiry-open': inquiryOpen,
   'import-content': importContent,
   backup,
@@ -2343,7 +2500,10 @@ const COMMANDS = {
   'writer-note': writerNote,
   'writer-release': writerRelease,
   'writer-alert': writerAlert,
+  'writer-open': writerOpen,
+  'writer-check': writerCheck,
   'writer-save': writerSave,
+  'writer-unfixed': writerUnfixed,
   'writer-mode': writerMode,
   'writer-cron': writerCron,
 }

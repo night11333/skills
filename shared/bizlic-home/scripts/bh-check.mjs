@@ -1968,7 +1968,7 @@ async function checkLocks(ctx) {
 
 // ===== 키와 백업 (keys) =====
 
-const SECRET_NAMES = ['GITHUB_TOKEN', 'VERCEL_TOKEN', 'SUPABASE_ACCESS_TOKEN', 'SUPABASE_SECRET_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'ADMIN_TEMP_PASSWORD'];
+const SECRET_NAMES = ['GITHUB_TOKEN', 'VERCEL_TOKEN', 'SUPABASE_ACCESS_TOKEN', 'SUPABASE_SECRET_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'ADMIN_TEMP_PASSWORD'];
 const GENERIC_SECRETS = [
   ['수파베이스 비밀 키 모양', /sb_secret_[A-Za-z0-9_-]{12,}/g],
   ['수파베이스 계정 키 모양', /sbp_[A-Za-z0-9]{20,}/g],
@@ -2108,7 +2108,7 @@ async function checkKeyLeaks(ctx) {
     if (scan(f.text).length) treeHits.push(f.rel);
     if (CODE_EXT.test(f.rel)) {
       for (const name of f.text.match(PUBLIC_NAME_RE) || []) publicNames.set(name, f.rel);
-      if (/^\s*(['"])use client\1/.test(f.text) && /\b(SUPABASE_SECRET_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY)\b/.test(f.text)) clientSecret.push(f.rel);
+      if (/^\s*(['"])use client\1/.test(f.text) && /\b(SUPABASE_SECRET_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY|GEMINI_API_KEY)\b/.test(f.text)) clientSecret.push(f.rel);
     }
   }
   if (treeHits.length) where('key_in_tree', '폴더의 파일에 키가 적혀 있어요', treeHits);

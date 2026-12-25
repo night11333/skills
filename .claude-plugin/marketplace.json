@@ -219,6 +219,20 @@
         "openai",
         "korean"
       ]
+    },
+    {
+      "name": "ai-connect",
+      "source": "./plugins/ai-connect",
+      "description": "내가 만든 프로그램이나 홈페이지에 AI 를 연결합니다. 클로드, ChatGPT, 제미나이 가운데 골라 API 키를 입력 창으로 받고, 버셀에 넣고, 버튼 하나로 AI 를 부르는 첫 기능까지 만듭니다.",
+      "category": "productivity",
+      "keywords": [
+        "claude",
+        "openai",
+        "gemini",
+        "api-key",
+        "nextjs",
+        "korean"
+      ]
     }
   ]
 }

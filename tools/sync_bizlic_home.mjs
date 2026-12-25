@@ -1,4 +1,5 @@
 // shared/bizlic-home 의 도구와 약속 문서를 bizlic-home 스킬 다섯 개에 복사한다.
+// ai-connect 스킬에는 키를 받는 도구(bh.mjs) 하나만 복사한다.
 //
 //   node tools/sync_bizlic_home.mjs          복사
 //   node tools/sync_bizlic_home.mjs --check  복사본이 원본과 같은지만 본다 (다르면 1로 끝남)
@@ -10,17 +11,18 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = join(ROOT, 'shared', 'bizlic-home')
 const PLUGINS = ['bizlic-home-front', 'bizlic-home-admin', 'bizlic-home-check', 'bizlic-home-writer', 'bizlic-home-image']
 const DIRS = ['scripts', 'references']
+const ONLY = { 'ai-connect': ['bh.mjs'] }
 const check = process.argv.includes('--check')
 
 const filesOf = (dir) => (existsSync(dir) ? readdirSync(dir).filter((n) => statSync(join(dir, n)).isFile()).sort() : [])
 const same = (a, b) => existsSync(b) && readFileSync(a).equals(readFileSync(b))
 
 let bad = 0
-for (const plugin of PLUGINS) {
+for (const plugin of [...PLUGINS, ...Object.keys(ONLY)]) {
   for (const d of DIRS) {
     const from = join(SRC, d)
     const to = join(ROOT, 'plugins', plugin, 'skills', 'setup', d)
-    const names = filesOf(from)
+    const names = filesOf(from).filter((n) => !ONLY[plugin] || ONLY[plugin].includes(n))
     for (const name of names) {
       const src = join(from, name)
       const dst = join(to, name)

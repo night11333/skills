@@ -31,7 +31,7 @@
     { "id": "B10", "name": "주제 설정", "kind": "must", "stage": 2, "by": "writer", "check": "flow", "done": "분야, 주제, 우선순위, 쓰기 좋은 달을 넣고, 쓴 주제에는 글 링크가 붙음" },
     { "id": "B11", "name": "편성 설정", "kind": "must", "stage": 2, "by": "writer", "check": "flow", "done": "요일, 시각, 편수를 정하면 앞으로 7일 예정이 보임. 글쓰기 방식(노트북 자동 글쓰기, 홈페이지 자동 글쓰기, 직접 시키기)을 고르면 지금 방식이 화면에 보임" },
     { "id": "B12", "name": "초안 쓰기", "kind": "must", "stage": 2, "by": "writer", "check": "flow", "done": "설정대로 쓴 글이 숨긴 글로 저장됨. 자동 공개는 방식마다 따로 정하고, 노트북 쪽은 기본이 꺼짐" },
-    { "id": "B13", "name": "초안 자동 검사", "kind": "must", "stage": 2, "by": "writer", "check": "flow", "done": "분량, 소제목 수, 금지 표현, 출처가 기준을 벗어나면 '확인할 것'에 나옴" },
+    { "id": "B13", "name": "초안 자동 검사", "kind": "must", "stage": 2, "by": "writer", "check": "flow", "done": "분량, 소제목 수, 금지 표현, 출처를 검사해 걸린 것을 AI 가 먼저 고치고, 고친 것과 남은 것이 '확인할 것'에 나옴. 고치지 못한 내용을 뺄지 내가 확인할지 고를 수 있음" },
     { "id": "B14", "name": "표지와 네이버 썸네일", "kind": "optional", "stage": 3, "by": "image", "check": "flow", "done": "버튼을 누르면 두 장이 글에 붙음. OpenAI 키가 없으면 색과 글씨만으로 만든 썸네일이 붙음" },
     { "id": "B15", "name": "네이버 올리기 기록", "kind": "optional", "stage": 3, "by": "naver-blog", "check": "flow", "done": "올린 글에 네이버 주소와 시각이 적힘" },
     { "id": "B16", "name": "새 상담 카톡 알림", "kind": "must", "stage": 2, "by": "kakao-connect", "check": "human", "done": "상담을 남기면 노트북이 꺼져 있어도 내 카카오톡 '나와의 채팅'에 메시지가 옴" },
