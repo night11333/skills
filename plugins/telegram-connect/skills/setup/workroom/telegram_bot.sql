@@ -4,14 +4,14 @@
 -- 봇의 값. 한 줄만 둔다.
 -- bot_token: BotFather 가 준 봇 키. chat_id: 주인과 봇의 대화방 번호(이 방의 글만 듣는다).
 -- context: 메뉴와 칸(설정 파일을 옮겨 둔 것). 기록 내용은 넣지 않는다.
--- last_update_id: 텔레그램이 같은 글을 두 번 보내도 한 번만 처리하려고 적는다.
+-- recent_updates: 텔레그램이 같은 글을 두 번 보내도 한 번만 처리하려고, 최근에 받은 글의 번호를 50개까지 적는다.
 create table if not exists public.telegram_bot (
   id integer primary key default 1 check (id = 1),
   bot_token text,
   chat_id text,
   bot_username text,
   context jsonb,
-  last_update_id bigint,
+  recent_updates bigint[] not null default '{}',
   updated_at timestamptz not null default now()
 );
 alter table public.telegram_bot enable row level security;
@@ -52,6 +52,7 @@ revoke all on function public.telegram_add_record(text, jsonb) from public, anon
 grant execute on function public.telegram_add_record(text, jsonb) to service_role;
 
 -- 같은 글을 두 번 처리하지 않게, 처음 보는 번호일 때만 적고 참을 돌려준다.
+-- 번호의 크기로 가리지 않는다. 일주일 넘게 글이 없으면 텔레그램이 다음 번호를 무작위로 정해서, 전보다 작은 번호가 올 수 있다.
 create or replace function public.telegram_take_update(p_update_id bigint)
 returns boolean
 language sql
@@ -59,8 +60,8 @@ security definer
 set search_path = ''
 as $$
   update public.telegram_bot
-  set last_update_id = p_update_id
-  where id = 1 and (last_update_id is null or last_update_id < p_update_id)
+  set recent_updates = (array_prepend(p_update_id, recent_updates))[1:50]
+  where id = 1 and not (p_update_id = any (recent_updates))
   returning true
 $$;
 revoke all on function public.telegram_take_update(bigint) from public, anon, authenticated;
