@@ -11,13 +11,15 @@
     "writer_settings": { "anon": [], "authenticated": ["SELECT", "INSERT", "UPDATE"], "stage": 2, "optional": true },
     "writer_topics": { "anon": [], "authenticated": ["SELECT", "INSERT", "UPDATE", "DELETE"], "stage": 2, "optional": true },
     "usage_log": { "anon": [], "authenticated": ["SELECT"], "stage": 2, "optional": true },
+    "writer_runs": { "anon": [], "authenticated": [], "stage": 2, "optional": true },
     "notify_log": { "anon": [], "authenticated": ["SELECT"], "stage": 2 },
     "kakao_tokens": { "anon": [], "authenticated": [], "stage": 2 }
   },
   "functions": {
     "is_admin": { "anon": false, "authenticated": true },
     "submit_inquiry": { "anon": true, "authenticated": true },
-    "purge_old_inquiries": { "anon": false, "authenticated": false }
+    "purge_old_inquiries": { "anon": false, "authenticated": false },
+    "writer_schedule_tick": { "anon": false, "authenticated": false, "optional": true }
   },
   "buckets": {
     "media": { "public": true }

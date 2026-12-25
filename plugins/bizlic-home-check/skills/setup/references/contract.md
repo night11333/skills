@@ -34,8 +34,8 @@
 | 파일 | 담는 것 | 깃허브 |
 |---|---|---|
 | `.env` | 계정 키(`GITHUB_TOKEN`, `VERCEL_TOKEN`, `SUPABASE_ACCESS_TOKEN`), 요금이 드는 키(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`), 카카오 값(`KAKAO_…`) | 올리지 않음 |
-| `.env.local` | 프로젝트 값(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`), 임시 값(`ADMIN_TEMP_PASSWORD`) | 올리지 않음 |
-| 버셀 환경 변수 | `.env.local` 의 프로젝트 값과 `.env` 의 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`. `bh.mjs vercel` 이 넣는다. 계정 키 세 개와 임시 값은 넣지 않는다 | |
+| `.env.local` | 프로젝트 값(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`), 임시 값(`ADMIN_TEMP_PASSWORD`), 관리 화면 예약 전용 열쇠(`WRITER_CRON_SECRET`, 9장) | 올리지 않음 |
+| 버셀 환경 변수 | `.env.local` 의 프로젝트 값, `WRITER_CRON_SECRET`(있을 때), `.env` 의 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`. `bh.mjs vercel` 이 넣는다. 계정 키 세 개와 임시 값은 넣지 않는다 | |
 | `.bizlic-home/state.json` | 끝낸 단계, 고른 항목, 이름이 다른 것의 짝(`map`). 키와 고객 정보는 적지 않는다 | 올리지 않음 |
 | `.bizlic-home/backups/` | 글, 상담, 사이트 정보를 내려받은 파일 | 올리지 않음 |
 | `.bizlic-home/allow.json` | 사용자가 직접 더한 표나 함수 가운데 밖에 열어도 되는 것(없으면 만들지 않는다) | 올림 |
@@ -159,7 +159,7 @@
 | `published_at` | 공개 시각. 앞날이면 예약 공개 |
 | `checks` | 공개 전 확인 표시(JSON) |
 | `review_notes` | 확인할 것(출처, 자신 없는 문장, 자동 검사 결과) |
-| `source` | `manual`, `claude-code`, `button` 가운데 하나 |
+| `source` | `manual`(직접 씀), `claude-code`(노트북), `button`(글쓰기 버튼), `schedule`(관리 화면 예약, 9장) 가운데 하나 |
 | `is_test` | 점검이 넣은 시험 글이면 참 |
 | `naver_url`, `naver_posted_at` | 네이버 글 주소와 올린 시각(네이버 올리기 스킬이 씀) |
 | `created_at`, `updated_at` | 만든 시각, 고친 시각 |
@@ -190,7 +190,7 @@
 | `usage_log.user_id` | `uuid` |
 | `kakao_tokens` 의 `id` 밖의 칸 | 모두 비어도 됨 |
 
-글쓰기 설정 스킬이 더하는 표: **`writer_settings`**(한 줄. `tone`, `guide`, `schedule`, `auto_publish`, `button_daily_limit`, `image_daily_limit`, `banned_words`, `updated_at`), **`writer_topics`**(`id`, `field`, `topic`, `priority`, `good_months`, `post_id`, `used_at`), **`usage_log`**(`id`, `kind` 는 `write` 또는 `image`, `user_id`, `created_at`).
+글쓰기 설정 스킬이 더하는 표: **`writer_settings`**(한 줄. `tone`, `guide`, `schedule`, `auto_publish`, `button_daily_limit`, `image_daily_limit`, `banned_words`, `updated_at`), **`writer_topics`**(`id`, `field`, `topic`, `priority`, `good_months`, `post_id`, `used_at`), **`usage_log`**(`id`, `kind` 는 `write` 또는 `image`, `user_id`, `created_at`). 예약 방식을 넣으면서 더하는 칸과 표(`writer_runs`)는 9장에 있다.
 
 글쓰기 설정의 칸 모양(`bh.mjs` 의 `writer-seed`, `writer-next`, `writer-save` 가 이 모양으로 읽고 쓴다):
 
@@ -199,7 +199,7 @@
 | `writer_settings.id` | 정수 | 늘 `1` |
 | `tone` | `jsonb` | `{ "voice": 말투, "reader": 독자, "rules": [문장 규칙], "examples": [{ "before": …, "after": … }] }` |
 | `guide` | `jsonb` | `{ "min_chars": 1500, "max_chars": 2000, "min_headings": 3, "max_headings": 5, "rules": [지침 문장] }` |
-| `schedule` | `jsonb` | `{ "days": ["mon"], "write_time": "08:00", "time": "09:00", "count": 1 }`. `time` 은 공개 시각(한국 시각) |
+| `schedule` | `jsonb` | `{ "days": ["mon"], "write_time": "08:00", "time": "09:00", "count": 1 }`. `days` 는 영어 세 글자 소문자(`sun`~`sat`), `write_time` 은 글 쓰는 시각, `time` 은 공개 시각(모두 한국 시각), `count` 는 한 번에 쓰는 편수(1~3) |
 | `banned_words` | `text[]` | 쓰지 않는 말 |
 | `auto_publish` | `boolean` | 기본 `false` |
 | `button_daily_limit`, `image_daily_limit` | 정수 | 기본 `5`, `10` |
@@ -217,6 +217,7 @@
 | `is_admin()` | 지금 로그인한 계정이 `admins` 에 있으면 참(`boolean`). `security definer`, `stable` | `authenticated`, `service_role` |
 | `submit_inquiry(p_name text, p_phone text, p_message text, p_topic text default null, p_preferred text default null, p_consent boolean default false)` | 상담 한 건을 넣고 번호(`bigint`)를 돌려준다. `security definer` | `anon`, `authenticated`, `service_role` |
 | `purge_old_inquiries()` | 보관 기간이 지난 상담을 지우고 지운 줄 수(`integer`)를 돌려준다. `security definer` | `service_role` 만 |
+| `writer_schedule_tick()` | 관리 화면 예약의 때를 보고 홈페이지 서버를 부른다(9장). 글쓰기 설정 스킬이 더한다. `security definer` | `service_role` 만 |
 
 `submit_inquiry` 가 지킬 것:
 
@@ -251,7 +252,7 @@
 | `/admin/site` | 사이트 정보 | B7 |
 | `/admin/account` | 비밀번호 바꾸기 | B1 |
 | `/admin/content` | 서비스와 소개 내용(고른 경우만) | B8 |
-| `/admin/writer` | 말투, 주제, 편성, 자동 공개, 글쓰기 버튼(글쓰기 설정 스킬이 더함) | B9~B13 |
+| `/admin/writer` | 말투, 주제, 편성, 예약 방식, 자동 공개, 글쓰기 버튼(글쓰기 설정 스킬이 더함) | B9~B13 |
 
 - 관리 화면의 모든 페이지와 서버 동작은 맨 처음에 "로그인했는가, 명단(`admins`)에 있는가"를 서버에서 확인한다. 화면에서 메뉴를 숨기는 것만으로 막지 않는다.
 - 공개 전 확인(B6): 확인 항목은 `사실과 숫자를 확인함`, `출처 링크를 열어 봄`, `검색용 제목과 설명을 읽음`, `광고 규정에 어긋나는 표현이 없음`(광고 규정이 있는 업종만) 이다. 하나라도 비어 있으면 서버가 공개를 거절한다.
@@ -270,7 +271,7 @@
 | `inquiries` | 없음(`submit_inquiry` 로 넣기만) | 없음 | 읽기, 상태와 메모 고치기, 지우기 |
 | `admins` | 없음 | 없음 | 읽기 |
 | `writer_settings`, `writer_topics`, `usage_log`, `notify_log` | 없음 | 없음 | 읽기, 고치기(기록 표는 읽기만) |
-| `kakao_tokens` | 없음 | 없음 | 없음(서버의 비밀 키만) |
+| `kakao_tokens`, `writer_runs` | 없음 | 없음 | 없음(서버의 비밀 키만) |
 | `media` 보관함 | 읽기 | 읽기 | 올리기, 지우기 |
 | 새 가입 | 거절 | | |
 
@@ -280,9 +281,10 @@
 
 - 수파베이스 연결은 세 가지로 나눈다. 브라우저용(`src/lib/supabase/client.ts`, 공개 키), 서버용(`server.ts`, 공개 키와 쿠키), 비밀 키용(`admin.ts`, `SUPABASE_SECRET_KEY`). `admin.ts` 맨 위에 `import "server-only"` 를 둔다.
 - `NEXT_PUBLIC_` 으로 시작하는 이름에는 수파베이스 주소, 공개 키, 사이트 주소만 넣는다. 비밀 키, 클로드 API 키, OpenAI 키, 카카오 값을 넣지 않는다.
-- 비밀 키용 연결은 꼭 필요한 곳에서만 쓴다: 카카오 토큰 읽고 쓰기, 알림 기록 쓰기, 보관 기간 지난 상담 지우기, 글쓰기 버튼과 그림 버튼이 결과를 저장할 때. 쓰기 전에 관리자 확인을 먼저 한다(방문자의 상담 접수 뒤에 보내는 카톡 알림만 예외다).
+- 비밀 키용 연결은 꼭 필요한 곳에서만 쓴다: 카카오 토큰 읽고 쓰기, 알림 기록 쓰기, 보관 기간 지난 상담 지우기, 글쓰기 버튼과 그림 버튼이 결과를 저장할 때, 예약 글쓰기 기록(`writer_runs`)을 읽고 쓸 때. 쓰기 전에 관리자 확인을 먼저 한다. 예외는 둘뿐이다: 방문자의 상담 접수 뒤에 보내는 카톡 알림, 전용 열쇠가 맞은 예약 글쓰기 요청(`POST /api/writer/run`, 9장).
 - 상담 접수: 서버 동작이 공개 키 연결로 `submit_inquiry` 를 부른다. 성공하면 카톡 알림을 보낸다. 알림이 실패해도 상담 접수는 성공으로 답하고, 실패는 `notify_log` 에 남긴다.
 - 요금이 드는 버튼(글쓰기, 그림 만들기)은 관리자만 누를 수 있고, `usage_log` 를 세어 하루 횟수를 넘으면 거절한다.
+- 관리 화면 예약이 쓴 글은 `writer_runs` 로 따로 세고 한 달 상한(`server_monthly_limit`)을 넘으면 쓰지 않는다. 글쓰기 버튼의 하루 횟수를 깎지 않는다.
 - 오류를 화면에 보여 줄 때 키, 토큰, SQL 을 내보내지 않는다.
 
 ## 8. 점검 결과의 말
@@ -298,3 +300,95 @@
 | `다음 차시에 만듦` | 아직 만들 차례가 아님 |
 
 고르지 않은 선택 기능은 세지 않는다. 기능과 기준의 목록은 `features.json` 에 있다.
+
+## 9. 글쓰기 예약
+
+예약으로 글을 쓰는 방식은 둘이고, 한 번에 하나만 켠다. `writer_settings.schedule_mode` 한 칸에 적는다.
+
+| 값 | 뜻 | 글을 쓰는 것 | 드는 돈 | 쓴 글 |
+|---|---|---|---|---|
+| `off` | 예약 없음(기본) | | | |
+| `laptop` | 노트북 예약 | 사용자 노트북의 클로드 앱 예약 작업이 `/bizlic-home-writer:write` 를 부른다. 노트북과 클로드 앱이 켜져 있어야 한다 | 클로드 구독에 포함 | 숨긴 글. `auto_publish` 를 켰으면 검사를 통과한 글만 공개 |
+| `server` | 관리 화면 예약 | 수파베이스가 시각을 보고 홈페이지 서버를 부르고, 서버가 클로드 API 로 쓴다. 노트북이 꺼져 있어도 된다 | 한 편 쓸 때마다 API 요금 | 검사를 통과하면 공개(`server_auto_publish`, 기본 켜짐). 걸리면 숨긴 글 |
+
+- 방식을 바꾸는 곳은 관리 화면의 `/admin/writer` 와 `bh.mjs writer-mode` 둘뿐이다. 둘 다 이 한 칸만 고친다. 한 칸이라서 두 방식이 함께 켜질 수 없다.
+- 이 칸이 없는 DB(예약 방식을 넣기 전에 만든 것)는 노트북 예약만 있던 때처럼 다룬다.
+- 자동 공개는 방식마다 칸이 다르다. `auto_publish` 는 노트북에서 쓴 글에만, `server_auto_publish` 는 관리 화면 예약으로 쓴 글에만 쓴다. 한쪽을 바꿔도 다른 쪽은 바뀌지 않는다. `schedule_mode` 가 `server` 인 동안 노트북에서 쓴 글은 늘 숨긴 글이다.
+- 관리 화면에서 `auto_publish` 를 켤 때 `auto_publish_set_at` 에 그 시각을 적고, 끌 때 비운다. 점검이 이 칸으로 사용자가 직접 켠 것인지 안다. 스킬과 `bh.mjs` 는 `auto_publish` 를 바꾸지 않는다.
+- 글쓰기 버튼으로 쓴 글은 어느 방식이든 늘 숨긴 글이다.
+
+### 더하는 칸과 표
+
+앞 SQL 파일은 고치지 않는다. 번호가 다음인 새 파일에 `add column if not exists`, `create table if not exists`, `create or replace function` 으로 더한다. 이 파일은 다시 넣어도 결과가 같아야 한다.
+
+| 자리 | 칸 | 종류와 기본값 |
+|---|---|---|
+| `writer_settings` | `schedule_mode` | `text not null default 'off'`. `off`, `laptop`, `server` 만 받는다. 이 칸을 더할 때 `writer_settings` 에 이미 줄이 있으면 그 줄은 `laptop` 으로 둔다(아래) |
+| | `server_ready` | `boolean not null default false`. 수파베이스에 예약이 걸렸는지. `bh.mjs writer-cron` 만 바꾼다 |
+| | `server_auto_publish` | `boolean not null default true` |
+| | `server_monthly_limit` | `integer not null default 8`. 관리 화면 예약이 한 달에 쓰는 편수의 상한 |
+| | `server_cost_ack_at` | `timestamptz`. 요금 안내를 보고 켠 시각 |
+| | `auto_publish_set_at` | `timestamptz`. 관리 화면에서 노트북 쪽 자동 공개를 켠 시각 |
+| `writer_topics` | `claimed_at`, `claimed_by` | `timestamptz`, `text`. 쓰는 중인 주제 표시 |
+| `writer_runs`(새 표) | `id`, `run_key`, `status`, `post_id`, `published`, `model`, `input_tokens`, `output_tokens`, `detail`, `created_at`, `started_at`, `finished_at` | `run_key` 는 `text` 이고 겹치지 않는다. `status` 는 `queued`, `running`, `done`, `failed`, `skipped`(기본 `queued`). `post_id` 는 글을 지우면 비운다. `published` 는 `boolean not null default false`, 토큰 수는 `integer`, `created_at` 기본 `now()` |
+
+- 예약 방식을 넣기 전에는 노트북 예약만 있었다. 그래서 `schedule_mode` 칸을 처음 더하는 그때 `writer_settings` 에 이미 있던 줄은 `laptop` 이 되게 한다(칸이 없을 때만 기본값 `laptop` 으로 더한 뒤 기본값을 `off` 로 바꾸는 `do $$ … $$`). 손으로 만들어 둔 노트북 예약 작업이 이 파일을 넣은 뒤에도 그대로 돈다. 새로 만드는 홈페이지는 글쓰기 설정 스킬이 사용자가 고른 방식을 `bh.mjs writer-mode` 로 적는다(나중에 정하겠다고 하면 `off`). 파일을 다시 넣어도 사용자가 고른 방식을 바꾸지 않는다.
+- `posts.source` 에 정해진 값만 받는 조건(check)이 이미 걸려 있을 수 있다. 새 파일에서 `posts` 표의 check 조건 가운데 걸린 칸이 `source` 하나뿐인 것을 찾아 지우고(`pg_constraint` 의 `conkey` 를 읽는 `do $$ … $$`. 이름에 `source` 가 든 다른 칸의 조건은 건드리지 않는다), 네 값(`manual`, `claude-code`, `button`, `schedule`)을 받는 조건 하나를 다시 건다. 앞 조건은 언제나 지운다(남겨 두면 `schedule` 을 저장할 수 없다). 네 값 밖의 값이 든 글이 이미 있으면 새 조건은 걸지 않는다(있는 글을 고치지 않는다). `usage_log.kind` 는 바꾸지 않는다.
+- `writer_runs` 는 잠금 규칙을 켜고 `anon`, `authenticated` 에게 아무 권한도 주지 않는다(`kakao_tokens` 와 같다). 표를 만든 바로 뒤에 `revoke all on public.writer_runs from public, anon, authenticated` 를 꼭 적고, 번호 순서(sequence)에도 같은 `revoke` 를 적는다. 새 표에 권한이 저절로 붙는 프로젝트가 있어서, 적지 않으면 열린다. `service_role` 에게만 `grant all` 과 번호 순서 권한을 준다. 관리 화면은 관리자 확인 뒤 비밀 키 연결로 읽는다.
+- 관리 화면 예약이 쓴 글은 `writer_runs` 로만 센다. `usage_log` 의 `write` 는 글쓰기 버튼의 하루 횟수만 센다. 그림은 누가 만들든 `usage_log` 의 `image` 로 세고 하루 한도(`image_daily_limit`)를 함께 쓴다.
+
+### 주제 잡기
+
+같은 주제로 두 편이 나오지 않게, 쓰기 전에 주제를 잡는다. 잡기는 조건이 붙은 고치기 한 번으로 한다. `used_at` 이 비어 있고 `claimed_at` 이 비었거나 30분보다 오래된 줄에만 `claimed_at = now()` 와 `claimed_by`(`laptop`, `server`, `button`)를 적고, 고쳐진 줄이 있을 때만 그 주제로 쓴다. 고쳐진 줄이 없으면 다음 주제로 넘어간다. 먼저 읽고 나중에 고치는 두 걸음으로 하지 않는다(그 사이에 다른 곳이 같은 주제를 잡는다). 글을 저장하면 `used_at`, `post_id` 를 적고 `claimed_at`, `claimed_by` 를 비운다. 글을 쓰지 못하고 끝나면 잡은 것을 푼다(`claimed_at`, `claimed_by` 를 비운다).
+
+주제를 고르는 순서는 어디서나 같다. 쓰지 않은 주제 가운데 쓰기 좋은 달(`good_months`)에 이번 달(한국 시각)이 든 것이 먼저, 그다음 `priority` 숫자가 작은 것, 그다음 번호(`id`)가 작은 것이다. 쓰기 좋은 달이 아니어도 쓸 수 있다. `good_months` 가 빈 주제는 달을 가리지 않는 주제이고, 순서에서는 이번 달이 든 주제 다음이다.
+
+노트북은 `bh.mjs writer-next` 가 잡고 `writer-save` 가 푼다. 서버의 예약 글쓰기와 글쓰기 버튼도 같은 방법으로 잡는다.
+
+### 노트북 예약
+
+- 클로드 앱의 예약 작업 하나가 날마다 `schedule.write_time` 에 돈다. 요일과 편수는 작업에 적지 않는다. 작업이 부른 write 스킬이 `bh.mjs writer-next <폴더> --scheduled` 로 그때의 설정을 읽어 정한다. 그래서 관리 화면에서 요일이나 편수를 바꿔도 작업을 고칠 필요가 없다.
+- 글 쓰는 시각을 바꾸면 작업의 시각도 바꿔야 한다. 관리 화면의 시각 칸 옆에 이 안내를 적는다.
+- `writer-next --scheduled` 가 `scheduled.run` 을 거짓으로 답하면(방식이 `server` 나 `off`, 글 쓰는 요일이 아님, 오늘 쓸 편수를 이미 씀) 쓰지 않고 까닭 한 줄만 남기고 끝낸다.
+- 예약 작업의 이름(taskId)은 `bizlic-home-writer` 하나만 쓴다. 이미 있으면 새로 만들지 않고 고친다.
+
+### 관리 화면 예약
+
+부르는 길은 이렇다. `pg_cron` 이 10분마다 `public.writer_schedule_tick()` 을 부른다. 쓸 때가 되면 그 함수가 `pg_net` 으로 홈페이지의 `POST /api/writer/run` 을 부른다. 서버가 글을 쓴다. 버셀의 크론은 쓰지 않는다(무료 요금제는 하루 한 번이고 시각이 한 시간 안에서 흔들린다).
+
+- 확장(`pg_cron`, `pg_net`, `supabase_vault`) 켜기, 전용 열쇠 만들기, Vault 에 넣기, 예약 걸기는 `bh.mjs writer-cron <폴더> on` 이 한다. SQL 파일에 넣지 않는다. 확장을 켤 수 없는 프로젝트면 이 방식을 열지 않고 사용자에게 알린다.
+- 전용 열쇠 `WRITER_CRON_SECRET` 은 이 일에만 쓴다. `.env.local`, 버셀 환경 변수, 수파베이스 Vault(`bh_writer_key`) 세 곳에만 둔다. 부르는 주소는 Vault 의 `bh_writer_url` 에 둔다. 수파베이스 비밀 키를 `pg_net` 요청에 싣지 않는다.
+
+**`writer_schedule_tick()`** 은 `plpgsql` 로 쓴다(만들 때 안에서 부르는 표와 함수가 있는지 보지 않으므로, 확장을 켜기 전에도 파일이 들어간다). `security definer`, `set search_path = ''`, 돌려주는 것은 낱말 하나(`text`)다. 만든 직후 `revoke execute … from public, anon, authenticated` 하고 `service_role` 에게만 준다. 순서:
+
+1. `writer_settings` 한 줄을 읽는다. `schedule_mode` 가 `server` 가 아니거나 `server_ready` 가 참이 아니면 `'off'`.
+2. `queued` 나 `running` 인 채 만든 지 20분이 지난 줄을 `failed` 로 바꾸고 `detail` 에 '시간 안에 끝나지 않음'을 적는다.
+3. 한국 시각(`now() at time zone 'Asia/Seoul'`)의 요일이 `schedule.days` 에 없으면 `'not_today'`. `days` 나 `write_time` 이 없거나 읽을 수 없는 모양이어도 `'not_today'`. 시각이 `schedule.write_time` 전이면 `'early'`, 여섯 시간 넘게 지났으면 `'late'`. 날짜는 한국 시각의 오늘 하루 안에서만 본다(자정을 넘겨 이어 가지 않는다).
+4. 오늘 줄은 `run_key` 가 `<오늘 날짜>#<숫자>` 꼴인 줄이다(`#limit` 줄은 세지 않는다). 오늘 줄 가운데 `queued`, `running` 이 있으면 `'busy'`. 그렇지 않고 오늘 줄이 `schedule.count`(1~3. 3 보다 크면 3)개 이상이면 `'done'`. 실패한 줄도 센다. 그래서 하루에 부르는 횟수가 편수를 넘지 않는다.
+5. 이번 달 줄은 `run_key` 가 한국 시각의 이번 달(`YYYY-MM-`)로 시작하고 `#<숫자>` 로 끝나는 줄이다. 그 가운데 `queued`, `running`, `done` 이 `server_monthly_limit` 이상이면 `run_key` 가 `<오늘 날짜>#limit` 인 `skipped` 줄을 하나만 남기고(`on conflict (run_key) do nothing`) `'limit'`.
+6. Vault 에서 `bh_writer_url`, `bh_writer_key` 를 읽는다(`vault.decrypted_secrets` 의 `decrypted_secret`). 하나라도 없거나 Vault 가 아직 없어 읽지 못하면(`exception when others`) `'not_ready'`.
+7. `run_key` 가 `<오늘 날짜>#<오늘 줄 수 + 1>`(예: `2026-12-28#1`)인 줄을 `queued` 로 넣는다(`on conflict (run_key) do nothing`). 넣지 못했으면 `'dup'`.
+8. `net.http_post(url := …, body := …, headers := …, timeout_milliseconds := 10000)` 로 주소를 부른다. 머리말은 `Content-Type: application/json` 과 `Authorization: Bearer <열쇠>`, 본문은 `{ "run_key": … }` 다. 부르다가 오류가 나면 그대로 내서 7번에서 넣은 줄도 함께 되돌린다(다음 10분에 다시 한다). `'sent'`.
+
+**`POST /api/writer/run`** 은 관리자 로그인 없이 비밀 키 연결을 쓰는 두 길 가운데 하나다(7장). 순서:
+
+1. `Authorization` 머리말의 열쇠를 `process.env.WRITER_CRON_SECRET` 과 비교한다. 길이가 같은지 먼저 보고 `crypto.timingSafeEqual` 로 비교한다. 환경 변수가 없거나 열쇠가 다르면 `401` 로만 답한다. 다른 정보는 주지 않는다.
+2. 본문의 `run_key` 로 `writer_runs` 의 줄을 `queued` 에서 `running` 으로 바꾼다(조건이 붙은 고치기 한 번). 바뀐 줄이 없으면 이미 처리했거나 모르는 요청이다. 아무것도 쓰지 않고 `200` 으로 답한다. 그래서 `pg_net` 이 같은 요청을 다시 보내도 글은 한 번만 쓴다.
+3. 설정을 다시 읽어 `schedule_mode` 가 `server` 가 아니면 그 줄을 `skipped` 로 바꾸고 `200` 으로 답하고 끝낸다.
+4. `202` 로 먼저 답하고, 글쓰기는 응답 뒤에 이어서 한다(`next/server` 의 `after`. 설치된 판의 문서를 확인한다). 이 주소의 실행 시간 한도(`maxDuration`)는 300초로 적는다.
+5. 글쓰기: 주제 잡기(`claimed_by = 'server'`), 요청문 만들기, 클로드 API 부르기, 자동 검사(글쓰기 버튼과 같은 함수), 저장, 주제에 쓴 표시, `writer_runs` 줄을 `done` 으로 바꾸기(모델, 답의 `usage.input_tokens` 와 `usage.output_tokens`, 글 번호, 공개했는지) 순서다. 쓸 주제가 없거나 중간에 실패하면 줄을 `failed` 로 바꾸고 `detail` 에 까닭을 쉬운 말 한 줄로 적고, 잡은 주제를 푼다. 키, 오류 원문, 고객 정보는 적지 않는다. 주소 이름(`slug`)과 분류(`category`)는 글쓰기 버튼과 같은 방법으로 정한다(글쓰기 설정 스킬의 [7/10]).
+6. 저장할 때 `source` 는 `schedule` 이다. 자동 검사에서 걸린 것이 없고, 글을 쓴 모델이 남긴 '확인할 것'(자신 없는 문장)도 없고, `server_auto_publish` 가 참일 때만 `status = 'published'` 로 넣는다. `published_at` 은 오늘(한국 시각)의 `schedule.time` 이고, 그 시각이 이미 지났거나 `time` 이 없으면 지금이다. 그 밖에는 숨긴 글(`draft`)로 둔다. 자동 공개로 넣는 글의 `checks` 는 비워 둔다(공개 전 확인 B6 은 사람이 관리 화면에서 공개할 때의 규칙이다. 노트북의 자동 공개도 같다).
+7. 서버에서는 법제처 MCP 를 쓸 수 없다. 본문에 법령을 끌어 쓴 흔적(`제` 뒤에 숫자와 `조` 가 오는 꼴(예: 제60조), `시행령`, `시행규칙`, `판례`, `대법원`, `헌법재판소`)이 있으면 자동 검사 결과에 "법령 원문을 사람이 확인해야 해요"를 더한다. 걸린 것이 있으므로 공개하지 않는다.
+8. 그림 기능이 있으면(그림 만들기 스킬) 공개로 넣을 글에만, 넣기 전에 표지와 썸네일을 만든다. 숨긴 글로 남는 글은 사람이 읽은 뒤 버튼으로 만든다. AI 로 그림을 만들었으면 `usage_log` 에 `image` 한 줄을 남긴다(대체 그림은 세지 않는다). 하루 그림 한도는 그림 버튼과 같은 방법으로, 한국 시각의 오늘 하루를 센다. 한도를 넘었거나 그리지 못하면 그림 만들기 스킬이 만든 대체 그림(색 바탕) 함수로 대신하고, 그것도 안 되면 그림 없이 넣는다. 그림 때문에 글쓰기를 멈추지 않는다.
+9. 카톡 알림이 연결돼 있으면 한 줄을 보내고 `notify_log` 에 남긴다(`kind` 는 `writer`). 보낼 말은 `writer_runs` 줄이 어떻게 끝났는지로 정한다. `done` 이고 숨긴 글로 남겼으면 "예약 글쓰기: 확인할 글이 있어요", `failed` 면 "예약 글쓰기: 이번 글을 쓰지 못했어요"다. 공개까지 했거나 `skipped` 면 보내지 않는다. 글 제목과 내용, 고객 정보는 넣지 않는다.
+
+**관리 화면(`/admin/writer` 의 예약 칸)**
+
+- 지금 방식을 보여 주고 `끔`, `노트북 예약`, `관리 화면 예약` 가운데 하나를 고르게 한다.
+- `관리 화면 예약` 은 서버에 `ANTHROPIC_API_KEY` 가 없거나 `server_ready` 가 거짓이면 고를 수 없게 하고 까닭을 적는다("클로드 API 키가 없어요", "노트북에서 글쓰기 설정 스킬을 다시 실행해 관리 화면 예약을 걸어 주세요").
+- 켜기 전에 확인 창을 띄운다. "한 편 쓸 때마다 클로드 API 요금이 들어요. 검사를 통과한 글은 읽지 않아도 홈페이지에 공개돼요." 광고 규정이 있는 업종(`site_info.industry` 가 `pro`)이면 "광고 규정이 있는 업종은 공개 전에 직접 읽기를 권해요. 자동 공개를 꺼 두면 초안으로만 저장돼요."를 더한다. 확인하면 `schedule_mode = 'server'` 와 `server_cost_ack_at = now()` 를 적는다.
+- 보여 주는 것: 이번 달 쓴 편수와 한 달 상한, 이번 달 쓴 토큰과 그것으로 셈한 요금(대략), 최근 실행 다섯 건(시각, 결과, 글 링크). 토큰 단가는 만들 때 클로드 API 공식 가격표에서 확인해 모델 이름 옆에 상수로 두고, 확인한 날짜를 화면에 적는다. 단가를 확인하지 못했으면 요금은 보이지 않고 토큰만 보인다. 요금을 지어내지 않는다.
+- 한 달 상한 칸과 관리 화면 예약의 자동 공개 스위치를 둔다.
+- 글 쓰는 시각(`write_time`)은 23:30 까지만 받는다(예약은 그날 안에서만 돈다).
+- 안내 두 줄을 적는다. "네이버 올리기는 노트북이 켜져 있을 때 올라가요." "법령을 다루는 글은 서버가 원문을 확인하지 못해 초안으로 남아요."
+- 노트북 예약을 골랐을 때는 두 줄을 보인다. "노트북 예약은 클로드 앱에 예약 작업이 있어야 돌아요. 없으면 노트북의 클로드에게 '글쓰기 예약 걸어 줘'라고 하면 만들어요." "글 쓰는 시각을 바꾸면 클로드 앱의 예약 작업 시각도 바꿔야 해요."

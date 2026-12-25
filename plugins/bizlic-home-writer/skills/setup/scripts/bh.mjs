@@ -18,8 +18,10 @@
 //   inquiry-open <폴더> on|off          상담 접수를 켜거나 끈다. 켜기는 잠금 점검을 통과한 뒤에만 된다
 //   import-content <폴더> [--again]     content 폴더의 사이트 정보와 글을 DB 로 옮긴다
 //   backup <폴더>                       사이트 정보, 글, 상담을 .bizlic-home/backups 에 내려받는다
-//   writer-seed <폴더> <seed.json>      글쓰기 설정과 주제를 넣는다
-//   writer-next <폴더>                  다음에 쓸 주제와 설정을 JSON 으로 보여 준다
+//   writer-seed <폴더> <seed.json>      글쓰기 설정과 주제를 넣는다. 이미 있는 값은 두고 빈 칸만 채운다
+//   writer-next <폴더> [--scheduled] [--peek]  다음에 쓸 주제와 설정을 JSON 으로 보여 주고 그 주제를 잡아 둔다. --scheduled 는 예약 작업이 부를 때(오늘 쓸지도 알려 준다)
+//   writer-mode <폴더> [off|laptop|server] [--ack]  예약 방식을 보거나 바꾼다. server 는 요금 안내를 확인한 뒤 --ack 를 붙인다
+//   writer-cron <폴더> status|on|off    관리 화면 예약(서버가 쓰는 예약)을 수파베이스에 걸거나 푼다
 //   writer-save <폴더> <초안.md> [--topic <번호>]  초안을 자동 검사한 뒤 숨긴 글로 저장한다
 //   check <폴더> ..., restore <폴더> ...  점검과 되돌리기. bh-check.mjs 가 맡는다
 // --dry 를 붙이면 밖으로 요청을 보내지 않고 파일도 고치지 않는다. 보낼 요청만 보여 준다.
@@ -61,7 +63,7 @@ const DRY = flags.has('--dry')
 const JSON_OUT = flags.has('--json')
 const cmd = positional[0]
 
-const COMMAND_NAMES = 'scan|state|features|gitignore|github|vercel|supabase|sql|schema|signup-off|admin-user|admin-user-clean|secret|inquiry-open|import-content|backup|writer-seed|writer-next|writer-save|check|restore'
+const COMMAND_NAMES = 'scan|state|features|gitignore|github|vercel|supabase|sql|schema|signup-off|admin-user|admin-user-clean|secret|inquiry-open|import-content|backup|writer-seed|writer-next|writer-save|writer-mode|writer-cron|check|restore'
 const USAGE = `쓰는 법: node bh.mjs <${COMMAND_NAMES}> <홈페이지 폴더> [값] [--dry] [--json]`
 
 // 정해진 이름. references/contract.md 와 같아야 한다.
@@ -1056,7 +1058,7 @@ async function vercel(project) {
   const publicVars = publicNames.filter((k) => !risky.includes(k)).map((key) => ({ key, value: local[key], type: 'encrypted', target }))
   if (DRY && !publicVars.length) publicVars.push({ key: 'NEXT_PUBLIC_SUPABASE_URL', value: '<값>', type: 'encrypted', target })
   const secretVars = []
-  for (const [key, from] of [['SUPABASE_SECRET_KEY', local], ['ANTHROPIC_API_KEY', dotenv], ['OPENAI_API_KEY', dotenv]]) if (keyState(from, key) === 'ok') secretVars.push({ key, value: from[key], type: 'sensitive', target })
+  for (const [key, from] of [['SUPABASE_SECRET_KEY', local], ['WRITER_CRON_SECRET', local], ['ANTHROPIC_API_KEY', dotenv], ['OPENAI_API_KEY', dotenv]]) if (keyState(from, key) === 'ok') secretVars.push({ key, value: from[key], type: 'sensitive', target })
   const envUrl = withScope(`/v10/projects/${proj.id}/env?upsert=true`)
   if (publicVars.length) await vcApi(env, 'POST', envUrl, { body: publicVars })
   if (secretVars.length) {
@@ -1787,6 +1789,14 @@ async function backup(project) {
 // ---------------------------------------------------------------------------
 
 const toMonths = (v) => toList(v).map((x) => parseInt(x, 10)).filter((n) => n >= 1 && n <= 12)
+/** 비어 있는 값: 없음, 빈 글자, 빈 묶음, 빈 객체 */
+const isEmptyValue = (v) => v === null || v === undefined || (typeof v === 'string' ? v.trim() === '' : Array.isArray(v) ? v.length === 0 : typeof v === 'object' && Object.keys(v).length === 0)
+const sqlQuote = (v) => `'${String(v).replace(/'/g, "''")}'`
+/** 예약 방식. 칸이 아직 없는 옛 DB 는 legacy(노트북 예약만 있던 때처럼 요일만 본다) */
+const scheduleMode = (settings) => (settings?.schedule_mode === undefined ? 'legacy' : ['off', 'laptop', 'server'].includes(settings.schedule_mode) ? settings.schedule_mode : 'off')
+const MODE_WORD = { legacy: '노트북 예약(옛 설정)', off: '꺼짐', laptop: '노트북 예약', server: '관리 화면 예약(서버가 씀)' }
+const CLAIM_MINUTES = 30
+const CRON_JOB = 'bh-writer-tick'
 
 async function writerSeed(project, rest_) {
   const arg = rest_[0]
@@ -1802,17 +1812,23 @@ async function writerSeed(project, rest_) {
   const values = {}
   for (const k of ['tone', 'guide', 'schedule', 'banned_words']) if (src[k] !== undefined) values[k] = src[k]
   if (src.button_daily_limit !== undefined && Number.isFinite(Number(src.button_daily_limit))) values.button_daily_limit = Number(src.button_daily_limit)
-  const have = (await rest(env, 'GET', `/rest/v1/${T('writer_settings')}?id=eq.1&select=id`, { fake: [] })).data ?? []
+  const have = (await rest(env, 'GET', `/rest/v1/${T('writer_settings')}?id=eq.1&select=*`, { fake: [] })).data ?? []
   let settingsLine
   if (!have.length) {
     await rest(env, 'POST', `/rest/v1/${T('writer_settings')}`, { body: { id: 1, ...values, auto_publish: false, button_daily_limit: values.button_daily_limit ?? 5 }, headers: { Prefer: 'return=minimal' } })
     settingsLine = `새로 넣음(칸 ${Object.keys(values).length}개, 자동 공개는 꺼 둠)`
   } else {
-    if (src.auto_publish === false) values.auto_publish = false // 끄는 것만 받는다. 켜는 것은 관리 화면에서 한다
-    if (Object.keys(values).length) await rest(env, 'PATCH', `/rest/v1/${T('writer_settings')}?id=eq.1`, { body: values, headers: { Prefer: 'return=minimal' } })
-    settingsLine = Object.keys(values).length ? `고침(칸 ${Object.keys(values).length}개)` : '고칠 칸이 없어요'
+    // 다시 실행해도 사용자가 관리 화면에서 고친 값을 덮어쓰지 않는다. 비어 있는 칸만 채운다.
+    const fill = {}
+    const kept = []
+    for (const [k, v] of Object.entries(values)) {
+      if (isEmptyValue(have[0][k])) fill[k] = v
+      else kept.push(k)
+    }
+    if (Object.keys(fill).length) await rest(env, 'PATCH', `/rest/v1/${T('writer_settings')}?id=eq.1`, { body: fill, headers: { Prefer: 'return=minimal' } })
+    settingsLine = `${Object.keys(fill).length ? `빈 칸만 채움(${Object.keys(fill).join(', ')})` : '채울 빈 칸이 없어요'}${kept.length ? `. 이미 있는 값은 그대로 둠(${kept.join(', ')})` : ''}`
   }
-  if (src.auto_publish === true) settingsLine += '. 자동 공개를 켜는 것은 넣지 않았어요(관리 화면에서 직접 켜요)'
+  if (src.auto_publish !== undefined) settingsLine += '. 자동 공개는 이 명령으로 바꾸지 않아요(관리 화면에서 직접 정해요)'
 
   const topics = Array.isArray(seed.topics) ? seed.topics : []
   const old = new Set((await restAll(env, `/rest/v1/${T('writer_topics')}?select=topic&order=id.asc`)).rows.map((r) => String(r.topic ?? '').trim()))
@@ -1839,20 +1855,66 @@ async function writerSeed(project, rest_) {
 }
 
 async function readWriterSettings(project, env) {
-  const rows = (await rest(env, 'GET', `/rest/v1/${tableName(project, 'writer_settings')}?id=eq.1&select=tone,guide,schedule,banned_words,auto_publish`, { fake: [{ tone: '<말투>', guide: null, schedule: null, banned_words: [], auto_publish: false }] })).data ?? []
+  const rows = (await rest(env, 'GET', `/rest/v1/${tableName(project, 'writer_settings')}?id=eq.1&select=*`, { fake: [{ tone: '<말투>', guide: null, schedule: null, banned_words: [], auto_publish: false, schedule_mode: 'laptop' }] })).data ?? []
   if (!rows.length) fail('글쓰기 설정(writer_settings)에 줄이 없어요. 먼저 writer-seed 명령으로 설정을 넣어 주세요.')
   return rows[0]
+}
+
+/** 예약 작업이 불렀을 때 오늘 쓸지 정한다. 방식이 노트북일 때만, 글 쓰는 요일에만, 오늘 남은 편수만큼 */
+async function scheduledPlan(project, env, settings) {
+  const mode = scheduleMode(settings)
+  if (mode === 'server') return { run: false, count: 0, reason: '관리 화면 예약이 켜져 있어요. 글은 서버가 써요. 노트북 예약은 쓰지 않고 끝내요.' }
+  if (mode === 'off') return { run: false, count: 0, reason: '예약이 꺼져 있어요. 관리 화면의 글쓰기 설정에서 예약 방식을 고르면 돌아요.' }
+  const sch = parseSchedule(settings.schedule)
+  const days = scheduleDays(sch)
+  if (!days.size) return { run: false, count: 0, reason: '편성에 글 쓰는 요일이 없어요. 관리 화면의 글쓰기 설정에서 요일을 정해 주세요.' }
+  const k = new Date(Date.now() + KST)
+  if (!days.has(k.getUTCDay())) return { run: false, count: 0, reason: '오늘은 글 쓰는 요일이 아니에요.' }
+  const count = Math.min(3, Math.max(1, parseInt(sch?.count, 10) || 1))
+  const dayStart = new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - KST).toISOString().replace(/\.\d+Z$/, 'Z')
+  const done = (await rest(env, 'GET', `/rest/v1/${tableName(project, 'posts')}?select=id&source=eq.claude-code&created_at=gte.${encodeURIComponent(dayStart)}&limit=10`, { fake: [] })).data ?? []
+  const left = Math.max(0, count - done.length)
+  if (!left) return { run: false, count: 0, reason: `오늘 쓸 ${count}편을 노트북이 이미 썼어요.` }
+  return { run: true, count: left, reason: '' }
+}
+
+/** 주제 하나를 잡아 둔다. 다른 곳(서버 예약, 글쓰기 버튼)이 같은 주제를 동시에 잡지 못하게, 조건이 붙은 고치기 한 번으로 한다 */
+async function claimTopic(project, env, list) {
+  const table = tableName(project, 'writer_topics')
+  const stale = new Date(Date.now() - CLAIM_MINUTES * 60000).toISOString().replace(/\.\d+Z$/, 'Z')
+  for (const t of list) {
+    const r = await rest(env, 'PATCH', `/rest/v1/${table}?id=eq.${encodeURIComponent(t.id)}&used_at=is.null&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(stale)})`, {
+      body: { claimed_at: new Date().toISOString(), claimed_by: 'laptop' },
+      headers: { Prefer: 'return=representation' },
+      ok: [400, 404],
+      fake: [t],
+    })
+    if (r.status === 400 || r.status === 404) return { topic: list[0], claim: 'no-column' } // 잡아 두는 칸이 없는 옛 DB
+    if (Array.isArray(r.data) && r.data.length) return { topic: t, claim: 'claimed' }
+  }
+  return { topic: null, claim: 'busy' }
 }
 
 async function writerNext(project) {
   const env = needKeys(project, ...LOCAL_SUPABASE)
   const settings = await readWriterSettings(project, env)
+  const mode = scheduleMode(settings)
   const month = new Date(Date.now() + KST).getUTCMonth() + 1
   const all = (await restAll(env, `/rest/v1/${tableName(project, 'writer_topics')}?select=id,field,topic,priority,good_months&used_at=is.null&order=priority.asc,id.asc`)).rows
   const inSeason = all.filter((t) => toMonths(t.good_months).includes(month))
-  const topic = (inSeason.length ? inSeason : all)[0] ?? null
+  const ordered = [...inSeason, ...all.filter((t) => !inSeason.includes(t))]
   const recent = (await rest(env, 'GET', `/rest/v1/${tableName(project, 'posts')}?select=title&order=created_at.desc&limit=20`, { fake: [] })).data ?? []
-  log(JSON.stringify({ month, settings, topic, topics_left: all.length, recent_titles: recent.map((p) => p.title) }, null, 2))
+  const out = { month, schedule_mode: mode, schedule_mode_word: MODE_WORD[mode] }
+  if (flags.has('--scheduled')) out.scheduled = await scheduledPlan(project, env, settings)
+  let topic = ordered[0] ?? null
+  if (out.scheduled && !out.scheduled.run) topic = null
+  else if (topic && !flags.has('--peek')) {
+    const got = await claimTopic(project, env, ordered)
+    topic = got.topic
+    out.topic_claim = got.claim === 'claimed' ? `이 주제를 ${CLAIM_MINUTES}분 동안 잡아 두었어요` : got.claim === 'busy' ? '남은 주제를 다른 곳에서 쓰는 중이에요. 잠시 뒤 다시 해 주세요' : '잡아 두는 칸이 없는 옛 설정이에요(글쓰기 설정 스킬을 다시 실행하면 생겨요)'
+  }
+  Object.assign(out, { settings, topic, topics_left: all.length, recent_titles: recent.map((p) => p.title) })
+  log(JSON.stringify(out, null, 2))
 }
 
 function guideLimits(guide) {
@@ -1875,7 +1937,7 @@ function guideLimits(guide) {
 
 const DAY_NAMES = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, 일: 0, 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6 }
 /** 편성(schedule)에서 다음 공개 시각을 고른다. 읽는 모양: { days: [1, 3] 또는 ["mon", "수"], time: "09:00" }. 못 읽으면 null */
-function nextPublishTime(schedule, taken = [], now = new Date()) {
+function parseSchedule(schedule) {
   let s = schedule
   if (typeof s === 'string') {
     try {
@@ -1884,8 +1946,12 @@ function nextPublishTime(schedule, taken = [], now = new Date()) {
       return null
     }
   }
-  if (!s || typeof s !== 'object') return null
+  return s && typeof s === 'object' ? s : null
+}
+/** 편성의 글 쓰는 요일을 0(일)~6(토) 묶음으로 */
+function scheduleDays(s) {
   const days = new Set()
+  if (!s) return days
   for (const d of toList(s.days ?? s.weekdays ?? s.day)) {
     if (/^\d$/.test(d)) days.add(Number(d) % 7)
     else {
@@ -1894,6 +1960,12 @@ function nextPublishTime(schedule, taken = [], now = new Date()) {
       else if (d[0] in DAY_NAMES) days.add(DAY_NAMES[d[0]])
     }
   }
+  return days
+}
+function nextPublishTime(schedule, taken = [], now = new Date()) {
+  const s = parseSchedule(schedule)
+  if (!s) return null
+  const days = scheduleDays(s)
   const time = String(s.time ?? s.publish_time ?? s.at ?? '').match(/^(\d{1,2}):(\d{2})/)
   if (!days.size || !time || Number(time[1]) > 23 || Number(time[2]) > 59) return null
   const k = new Date(now.getTime() + KST)
@@ -1978,8 +2050,10 @@ async function writerSave(project, rest_) {
   if (metaTitle) row.meta_title = metaTitle
   if (metaDesc) row.meta_description = metaDesc
 
-  // 자동 공개가 켜져 있고 검사에서 걸린 것이 없을 때만 공개로 넣는다
-  if (settings.auto_publish === true && findings.length === 0) {
+  // 자동 공개(노트북 쪽 설정)가 켜져 있고 검사에서 걸린 것이 없을 때만 공개로 넣는다.
+  // 관리 화면 예약을 쓰는 동안 노트북에서 쓴 글은 늘 숨긴 글로 둔다(자동 공개는 방식마다 따로 정한다).
+  const autoPublish = settings.auto_publish === true && scheduleMode(settings) !== 'server'
+  if (autoPublish && findings.length === 0) {
     const future = (await rest(env, 'GET', `/rest/v1/${posts}?select=published_at&published_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=200`, { fake: [] })).data ?? []
     const when = nextPublishTime(settings.schedule, future.map((p) => p.published_at).filter(Boolean))
     row.status = 'published'
@@ -1993,7 +2067,10 @@ async function writerSave(project, rest_) {
   let topicLine = ''
   if (topicId) {
     try {
-      await rest(env, 'PATCH', `/rest/v1/${tableName(project, 'writer_topics')}?id=eq.${encodeURIComponent(topicId)}`, { body: { used_at: new Date().toISOString(), post_id: post.id }, headers: { Prefer: 'return=minimal' } })
+      const mark = { used_at: new Date().toISOString(), post_id: post.id }
+      const path = `/rest/v1/${tableName(project, 'writer_topics')}?id=eq.${encodeURIComponent(topicId)}`
+      const r = await rest(env, 'PATCH', path, { body: { ...mark, claimed_at: null, claimed_by: null }, headers: { Prefer: 'return=minimal' }, ok: [400] })
+      if (r.status === 400) await rest(env, 'PATCH', path, { body: mark, headers: { Prefer: 'return=minimal' } }) // 잡아 두는 칸이 없는 옛 DB
       topicLine = `주제 ${topicId} 번에 쓴 글로 표시했어요.`
     } catch (e) {
       topicLine = `⚠️ 주제 ${topicId} 번에 표시하지 못했어요. ${explain(e).slice(0, 200)}`
@@ -2001,10 +2078,117 @@ async function writerSave(project, rest_) {
   }
 
   log(`${DRY ? '[dry] ' : '✅ '}글을 저장했어요. 번호 ${post.id}, 주소 이름 ${post.slug ?? slug}`)
-  log(`상태: ${row.status === 'published' ? `공개(공개 시각 ${row.published_at})` : '숨김(초안)'}${row.status === 'draft' && settings.auto_publish === true ? '. 자동 공개가 켜져 있지만 확인할 것이 있어 숨겨 두었어요' : ''}`)
+  log(`상태: ${row.status === 'published' ? `공개(공개 시각 ${row.published_at})` : '숨김(초안)'}${row.status === 'draft' && autoPublish ? '. 자동 공개가 켜져 있지만 확인할 것이 있어 숨겨 두었어요' : ''}${row.status === 'draft' && settings.auto_publish === true && !autoPublish ? '. 관리 화면 예약을 쓰는 동안 노트북에서 쓴 글은 숨긴 글로 둬요' : ''}`)
   if (topicLine) log(topicLine)
   log(findings.length ? `확인할 것 ${findings.length}개` : '자동 검사: 걸린 것 없음')
   for (const f of findings) log(`  - ${f}`)
+}
+
+// ---------------------------------------------------------------------------
+// writer-mode, writer-cron: 글쓰기 예약 방식
+// ---------------------------------------------------------------------------
+
+const COST_NOTICE = '관리 화면 예약은 한 편 쓸 때마다 클로드 API 요금이 들어요(구독과 따로예요). 검사를 통과한 글은 읽지 않아도 홈페이지에 공개돼요.'
+
+async function writerMode(project, rest_) {
+  const want = rest_[0]
+  const env = needKeys(project, ...LOCAL_SUPABASE)
+  const settings = await readWriterSettings(project, env)
+  const mode = scheduleMode(settings)
+  if (!want) {
+    log(`예약 방식: ${MODE_WORD[mode]}`)
+    if (mode === 'legacy') log('예약 방식 칸이 아직 없어요. 글쓰기 설정 스킬(/bizlic-home-writer:setup)을 다시 실행하면 생겨요.')
+    else log(`관리 화면 예약 준비: ${settings.server_ready === true ? '됨' : '안 됨'} · 자동 공개(노트북): ${settings.auto_publish === true ? '켜짐' : '꺼짐'} · 자동 공개(관리 화면 예약): ${settings.server_auto_publish === false ? '꺼짐' : '켜짐'}`)
+    return
+  }
+  if (!['off', 'laptop', 'server'].includes(want)) fail('off, laptop, server 가운데 하나를 적어 주세요. 예: node bh.mjs writer-mode . laptop')
+  if (mode === 'legacy' && !DRY) fail('예약 방식 칸(writer_settings.schedule_mode)이 아직 없어요. 글쓰기 설정 스킬의 새 SQL 파일을 먼저 넣어 주세요.')
+  const body = { schedule_mode: want }
+  if (want === 'server') {
+    if (settings.server_ready !== true && !DRY) fail('관리 화면 예약 준비가 아직 안 됐어요. 먼저 writer-cron <폴더> on 을 실행해 주세요.')
+    if (keyState(readEnvFile(project, '.env'), 'ANTHROPIC_API_KEY') !== 'ok' && !DRY) fail('클로드 API 키가 없어요. 관리 화면 예약은 서버가 클로드 API 로 글을 써요. secret <폴더> ANTHROPIC_API_KEY 로 키를 먼저 넣어 주세요.')
+    if (!flags.has('--ack')) fail(`${COST_NOTICE}\n사용자가 이 안내를 보고 켜겠다고 답했을 때만 --ack 를 붙여 다시 실행해 주세요.`)
+    body.server_cost_ack_at = new Date().toISOString()
+  }
+  await rest(env, 'PATCH', `/rest/v1/${tableName(project, 'writer_settings')}?id=eq.1`, { body, headers: { Prefer: 'return=minimal' } })
+  log(`${DRY ? '[dry] ' : '✅ '}예약 방식을 '${MODE_WORD[want]}'(으)로 바꿨어요.`)
+  if (want === 'laptop') log('클로드 앱의 예약 작업이 있어야 돌아요. 글 쓰는 시각을 바꾸면 예약 작업의 시각도 같이 바꿔 주세요.')
+  if (want === 'server') log('노트북의 예약 작업이 남아 있어도 글을 두 번 쓰지 않아요(예약으로 돈 노트북은 쓰지 않고 끝내요). 네이버 올리기는 노트북이 켜져 있을 때 올라가요.')
+  if (want === 'off') log('예약으로는 글을 쓰지 않아요. 직접 시킨 글과 글쓰기 버튼은 그대로 돼요.')
+  writeState(project, { scheduleMode: want })
+}
+
+async function writerCron(project, rest_) {
+  const act = rest_[0] ?? 'status'
+  if (!['status', 'on', 'off'].includes(act)) fail('status, on, off 가운데 하나를 적어 주세요. 예: node bh.mjs writer-cron . status')
+  const env = needKeys(project, 'SUPABASE_ACCESS_TOKEN', ...LOCAL_SUPABASE)
+  const ref = supabaseRef(env) ?? (DRY ? '<ref>' : null)
+  if (!ref) fail('.env.local 의 수파베이스 주소에서 프로젝트를 알아내지 못했어요. 먼저 supabase 명령으로 이어 주세요.')
+  const settingsPath = `/rest/v1/${tableName(project, 'writer_settings')}?id=eq.1`
+  const exts = await sbSql(env, ref, "select name, installed_version from pg_available_extensions where name in ('pg_cron', 'pg_net', 'supabase_vault') order by name", [{ name: 'pg_cron', installed_version: '1.6' }, { name: 'pg_net', installed_version: '0.14' }, { name: 'supabase_vault', installed_version: '0.3' }])
+  const ext = Object.fromEntries((Array.isArray(exts) ? exts : []).map((r) => [r.name, r.installed_version ?? null]))
+
+  if (act === 'status') {
+    for (const n of ['pg_cron', 'pg_net', 'supabase_vault']) log(`확장 ${n}: ${n in ext ? (ext[n] ? '켜짐' : '꺼짐(켤 수 있음)') : '이 프로젝트에서 쓸 수 없음'}`)
+    const settings = await readWriterSettings(project, env)
+    log(`예약 방식: ${MODE_WORD[scheduleMode(settings)]} · 관리 화면 예약 준비: ${settings.server_ready === true ? '됨' : '안 됨'}`)
+    if (!ext.pg_cron) return
+    const job = await sbSql(env, ref, `select jobid, schedule, active from cron.job where jobname = ${sqlQuote(CRON_JOB)}`, [{ jobid: 1, schedule: '*/10 * * * *', active: true }])
+    if (!Array.isArray(job) || !job.length) return log('예약 작업: 없음')
+    log(`예약 작업: 있음(${job[0].schedule}, ${job[0].active ? '켜짐' : '꺼짐'})`)
+    const runs = await sbSql(env, ref, `select status, left(coalesce(return_message, ''), 80) as note, start_time from cron.job_run_details where jobid = ${Number(job[0].jobid)} order by start_time desc limit 5`, [])
+    for (const r of Array.isArray(runs) ? runs : []) log(`  ${r.start_time} ${r.status} ${r.note}`)
+    const made = (await rest(env, 'GET', `/rest/v1/${tableName(project, 'writer_runs')}?select=run_key,status,detail,created_at&order=created_at.desc&limit=5`, { ok: [400, 404], fake: [] })).data
+    for (const r of Array.isArray(made) ? made : []) log(`  글쓰기 ${r.run_key} ${r.status}${r.detail ? ` (${String(r.detail).slice(0, 60)})` : ''}`)
+    return
+  }
+
+  if (act === 'off') {
+    if (ext.pg_cron) await sbSql(env, ref, `select cron.unschedule(jobid) from cron.job where jobname = ${sqlQuote(CRON_JOB)}`, [])
+    const settings = await readWriterSettings(project, env)
+    const body = { server_ready: false }
+    if (scheduleMode(settings) === 'server') body.schedule_mode = 'off'
+    await rest(env, 'PATCH', settingsPath, { body, headers: { Prefer: 'return=minimal' }, ok: [400] })
+    log(`${DRY ? '[dry] ' : '✅ '}관리 화면 예약을 풀었어요.${body.schedule_mode ? ' 예약 방식은 꺼짐으로 바꿨어요.' : ''}`)
+    return
+  }
+
+  // on
+  const site = siteUrl(project)
+  if ((!site || !/^https:\/\//.test(site) || /\/\/(localhost|127\.0\.0\.1)/.test(site)) && !DRY) fail('인터넷에 올린 홈페이지 주소가 아직 없어요. 먼저 vercel <폴더> 로 올려 주세요.')
+  const missing = ['pg_cron', 'pg_net', 'supabase_vault'].filter((n) => !(n in ext))
+  if (missing.length && !DRY) fail(`이 수파베이스 프로젝트에서는 ${missing.join(', ')} 확장을 쓸 수 없어요. 관리 화면 예약은 열지 않아요. 노트북 예약을 써 주세요.`)
+  const fn = await sbSql(env, ref, "select to_regprocedure('public.writer_schedule_tick()') is not null as ok, to_regclass('public.writer_runs') is not null as runs", [{ ok: true, runs: true }])
+  if (!(fn?.[0]?.ok && fn?.[0]?.runs) && !DRY) fail('예약 글쓰기의 표(writer_runs)나 함수(writer_schedule_tick)가 아직 없어요. 글쓰기 설정 스킬의 새 SQL 파일을 먼저 넣어 주세요.')
+  const CREATE = { pg_net: 'create extension if not exists pg_net with schema extensions', pg_cron: 'create extension if not exists pg_cron', supabase_vault: 'create extension if not exists supabase_vault' }
+  for (const n of ['pg_net', 'pg_cron', 'supabase_vault']) {
+    if (ext[n]) continue
+    try {
+      await sbSql(env, ref, CREATE[n], [])
+    } catch (e) {
+      fail(`확장 ${n} 을(를) 켜지 못했어요. 관리 화면 예약은 열지 않아요. 노트북 예약을 써 주세요. (${explain(e).slice(0, 200)})`)
+    }
+  }
+  // 이 일에만 쓰는 열쇠. 수파베이스 비밀 키는 넘기지 않는다.
+  const local = readEnvFile(project, '.env.local')
+  let key = local.WRITER_CRON_SECRET
+  let fresh = false
+  if (keyState(local, 'WRITER_CRON_SECRET') !== 'ok' || String(key).length < 32) {
+    key = randomBytes(32).toString('base64url')
+    fresh = true
+    writeEnvFile(project, '.env.local', { WRITER_CRON_SECRET: key })
+  }
+  remember({ WRITER_CRON_SECRET: key })
+  const url = `${String(site ?? 'https://<주소>').replace(/\/+$/, '')}/api/writer/run`
+  const put = (name, value) => `select id into v_id from vault.secrets where name = ${sqlQuote(name)}; if v_id is null then perform vault.create_secret(${sqlQuote(value)}, ${sqlQuote(name)}, 'bizlic-home 글쓰기 예약'); else perform vault.update_secret(v_id, ${sqlQuote(value)}); end if;`
+  await sbSql(env, ref, `do $bh$ declare v_id uuid; begin ${put('bh_writer_key', key)} ${put('bh_writer_url', url)} end $bh$;`, [])
+  await sbSql(env, ref, `select cron.schedule(${sqlQuote(CRON_JOB)}, '*/10 * * * *', 'select public.writer_schedule_tick()')`, [])
+  await rest(env, 'PATCH', settingsPath, { body: { server_ready: true }, headers: { Prefer: 'return=minimal' } })
+  log(`${DRY ? '[dry] ' : '✅ '}관리 화면 예약을 걸었어요. 수파베이스가 10분마다 편성을 보고, 글 쓰는 시각이 되면 홈페이지 서버를 불러요.`)
+  log(`부르는 주소: ${url}`)
+  log(`전용 열쇠(WRITER_CRON_SECRET): ${fresh ? '새로 만들어 .env.local 과 수파베이스 Vault 에 넣었어요' : '.env.local 에 있던 것을 Vault 에 맞췄어요'}(값은 보여 주지 않아요).`)
+  log('다음: vercel <폴더> 를 실행해 이 열쇠를 버셀에 넣고 다시 올려 주세요. 그 뒤에 writer-mode <폴더> server --ack 로 켜요.')
+  markStep(project, 'writer.cron')
 }
 
 // ---------------------------------------------------------------------------
@@ -2036,6 +2220,8 @@ const COMMANDS = {
   'writer-seed': writerSeed,
   'writer-next': writerNext,
   'writer-save': writerSave,
+  'writer-mode': writerMode,
+  'writer-cron': writerCron,
 }
 
 try {

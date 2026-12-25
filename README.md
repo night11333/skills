@@ -36,7 +36,7 @@ claude plugin install seo-aeo@night11333-skills
 | [bizlic-home-front](plugins/bizlic-home-front/README.md) | 브랜딩 홈페이지 화면 만들기(Next.js). 폴더를 먼저 살펴보고 빠진 것만 더한 뒤 깃허브·버셀에 올림. 미니AX 브랜딩 과정 1차시 | `/bizlic-home-front:setup` |
 | [bizlic-home-admin](plugins/bizlic-home-admin/README.md) | 홈페이지에 관리 화면 붙이기(수파베이스 표와 잠금, 잠금 점검, 상담·글·사이트 정보 관리, 카톡 알림 자리). 2차시 | `/bizlic-home-admin:setup` |
 | [bizlic-home-check](plugins/bizlic-home-check/README.md) | 홈페이지 점검(화면, 흐름, 잠금, 키와 백업), 상담 접수 켜기, 잘 되던 때로 되돌리기. 점검은 알려 주기만 함 | `/bizlic-home-check:setup` |
-| [bizlic-home-writer](plugins/bizlic-home-writer/README.md) | 관리 화면에 글쓰기 설정(말투, 주제, 편성, 자동 공개 스위치)과 글쓰기 버튼 만들기. 설정대로 초안 쓰기. 2차시 | `/bizlic-home-writer:setup` · `/bizlic-home-writer:write` |
+| [bizlic-home-writer](plugins/bizlic-home-writer/README.md) | 관리 화면에 글쓰기 설정(말투, 주제, 편성, 예약 방식)과 글쓰기 버튼 만들기. 예약은 노트북 예약과 관리 화면 예약 가운데 고르기. 설정대로 초안 쓰기. 2차시 | `/bizlic-home-writer:setup` · `/bizlic-home-writer:write` |
 | [bizlic-home-image](plugins/bizlic-home-image/README.md) | 글의 표지 그림과 네이버 썸네일 만들기. 글자 없는 그림 한 장만 OpenAI 로 그리고 제목은 코드가 얹음. 3차시 | `/bizlic-home-image:setup` |
 | [hospital-reviews](plugins/hospital-reviews/README.md) | 후기관리(후기 넣기, 번호 가리기, 분류, 시술·시간대 뽑기, 모아 보기)와 후기 수집기. 4파트 | `/hospital-reviews:setup` |
 
