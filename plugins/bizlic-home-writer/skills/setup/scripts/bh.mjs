@@ -19,7 +19,8 @@
 //   inquiry-open <폴더> on|off          상담 접수를 켜거나 끈다. 켜기는 잠금 점검을 통과한 뒤에만 된다
 //   import-content <폴더> [--again]     content 폴더의 사이트 정보와 글을 DB 로 옮긴다
 //   backup <폴더>                       사이트 정보, 글, 상담을 .bizlic-home/backups 에 내려받는다
-//   writer-seed <폴더> <seed.json>      글쓰기 설정과 주제를 넣는다. 이미 있는 값은 두고 빈 칸만 채운다
+//   writer-seed <폴더> <seed.json> [--replace]  글쓰기 설정과 주제를 넣는다. 이미 있는 값은 두고 빈 칸만 채운다. --replace 는 말투, 지침, 쓰지 않는 말을 파일의 값으로 바꾼다(앞의 값은 파일로 남긴다)
+//   writer-add <폴더> <add.json>        글쓰기 설정에 규칙, 내 사업 이야기, 쓰지 않는 말, 바꿔 쓴 예를 더하거나 뺀다(앞의 값은 파일로 남긴다)
 //   writer-next <폴더> [--scheduled] [--peek]  다음에 쓸 주제와 설정을 JSON 으로 보여 주고 그 주제를 잡아 둔다. --scheduled 는 일꾼이 부를 때(오늘 쓸지도 알려 준다). --check 를 더하면 주제를 잡지 않고 쓸 때인지만 본다
 //   writer-note <폴더> <한 줄>          일꾼이 확인한 시각과 결과를 관리 화면이 볼 수 있게 적는다
 //   writer-release <폴더> <주제 번호>   글을 시작하지 못했을 때 잡아 둔 주제와 오늘 시작한 횟수를 되돌린다
@@ -73,7 +74,7 @@ const DRY = flags.has('--dry')
 const JSON_OUT = flags.has('--json')
 const cmd = positional[0]
 
-const COMMAND_NAMES = 'scan|state|features|gitignore|github|vercel|supabase|sql|schema|signup-off|admin-user|admin-user-clean|secret|secret-push|inquiry-open|import-content|backup|writer-seed|writer-next|writer-note|writer-release|writer-alert|writer-open|writer-check|writer-save|writer-unfixed|writer-image|image-key|writer-mode|writer-cron|check|restore'
+const COMMAND_NAMES = 'scan|state|features|gitignore|github|vercel|supabase|sql|schema|signup-off|admin-user|admin-user-clean|secret|secret-push|inquiry-open|import-content|backup|writer-seed|writer-add|writer-next|writer-note|writer-release|writer-alert|writer-open|writer-check|writer-save|writer-unfixed|writer-image|image-key|writer-mode|writer-cron|check|restore'
 const USAGE = `쓰는 법: node bh.mjs <${COMMAND_NAMES}> <홈페이지 폴더> [값] [--dry] [--json]`
 
 // 정해진 이름. references/contract.md 와 같아야 한다.
@@ -1844,6 +1845,70 @@ const CRON_JOB = 'bh-writer-tick'
 const KAKAO_AUTH = testBase('BH_KAKAO_AUTH', 'https://kauth.kakao.com')
 const KAKAO_API = testBase('BH_KAKAO_API', 'https://kapi.kakao.com')
 
+/** writer-seed --replace 가 바꿀 수 있는 칸 */
+const REPLACEABLE = ['tone', 'guide', 'banned_words']
+
+/** 글쓰기 설정을 바꾸기 전에 지금 값을 파일로 남긴다. 이 파일을 writer-seed --replace 에 주면 되돌아간다 */
+function keepOldSettings(project, row) {
+  const dir = join(project, '.bizlic-home', 'backups')
+  const stem = `writer-settings-${new Date(Date.now() + KST).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}`
+  let file = join(dir, `${stem}.json`)
+  for (let n = 2; existsSync(file); n++) file = join(dir, `${stem}-${n}.json`) // 앞의 백업을 덮지 않는다
+  if (!DRY) {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(file, JSON.stringify({ settings: Object.fromEntries(REPLACEABLE.map((k) => [k, row[k]])) }, null, 2))
+  }
+  log(`${DRY ? '[dry] ' : ''}바꾸기 전 설정을 남김: ${relative(project, file)}`)
+}
+
+/** writer-add 파일의 이름과 넣을 자리 */
+const ADD_LISTS = { tone_rules: ['tone', 'rules'], examples: ['tone', 'examples'], guide_rules: ['guide', 'rules'], business: ['guide', 'business'] }
+
+async function writerAdd(project, rest_) {
+  const arg = rest_[0]
+  if (!arg) fail('넣을 파일을 주세요. 예: node bh.mjs writer-add . .bizlic-home/writer-add.json')
+  const file = [resolve(arg), join(project, arg)].find((p) => existsSync(p) && statSync(p).isFile())
+  if (!file) fail(`${arg} 파일이 없어요.`)
+  const add = readJsonFile(file)
+  if (!add || typeof add !== 'object' || Array.isArray(add)) fail(`${basename(file)} 을 읽지 못했어요.`)
+  const known = [...Object.keys(ADD_LISTS), 'banned_words', 'remove']
+  const odd = Object.keys(add).filter((k) => !known.includes(k))
+  if (odd.length) fail(`모르는 이름이 있어요: ${odd.join(', ')}. 쓸 수 있는 이름: ${known.join(', ')}`)
+  for (const k of Object.keys(add)) if (!Array.isArray(add[k])) fail(`${k} 는 목록([ ])이어야 해요.`)
+  const env = needKeys(project, ...LOCAL_SUPABASE)
+  const now = await readWriterSettings(project, env)
+  const object = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? structuredClone(v) : isEmptyValue(v) ? {} : null)
+  const next = { tone: object(now.tone), guide: object(now.guide), banned_words: [...toList(now.banned_words)] }
+  if (!DRY && (!next.tone || !next.guide)) fail('말투나 지침이 옛 모양(글 한 덩어리)이에요. /bizlic-home-writer:setup 을 다시 실행해 새 기준으로 바꿔 주세요.')
+  next.tone ??= {}
+  next.guide ??= {}
+  const key = (v) => (typeof v === 'string' ? v : JSON.stringify(v)).replace(/\s+/g, ' ').trim()
+  const push = (list, items) => {
+    const has = new Set(list.map(key))
+    const fresh = items.filter((x) => key(x) && !has.has(key(x)) && has.add(key(x)))
+    list.push(...fresh)
+    return fresh
+  }
+  const lines = []
+  const gone = new Set((add.remove ?? []).map(key))
+  let removed = 0
+  const drop = (list) => list.filter((x) => !(gone.has(key(x)) && ++removed))
+  for (const [name, [col, field]] of Object.entries(ADD_LISTS)) {
+    const list = drop(Array.isArray(next[col][field]) ? next[col][field] : [])
+    for (const x of push(list, add[name] ?? [])) lines.push(`더함(${name}): ${key(x).slice(0, 120)}`)
+    if (list.length || next[col][field] !== undefined) next[col][field] = list
+  }
+  next.banned_words = drop(next.banned_words)
+  for (const x of push(next.banned_words, add.banned_words ?? [])) lines.push(`더함(banned_words): ${x}`)
+  if (removed) lines.push(`뺌: ${removed}개`)
+  if (gone.size > removed) lines.push(`빼려던 것 가운데 ${gone.size - removed}개는 지금 설정에 없어요. 적힌 글자와 똑같아야 빠져요`)
+  if (!lines.some((l) => /^(더함|뺌)/.test(l))) return log(['바뀐 것이 없어요. 이미 있는 내용이에요.', ...lines].join('\n'))
+  keepOldSettings(project, now)
+  await rest(env, 'PATCH', `/rest/v1/${tableName(project, 'writer_settings')}?id=eq.1`, { body: { ...next, updated_at: new Date().toISOString() }, headers: { Prefer: 'return=minimal' } })
+  for (const l of lines) log(`  - ${l}`)
+  log(`${DRY ? '[dry] ' : '✅ '}글쓰기 설정을 바꿨어요. 다음 글부터 반영돼요.`)
+}
+
 async function writerSeed(project, rest_) {
   const arg = rest_[0]
   if (!arg) fail('넣을 파일을 주세요. 예: node bh.mjs writer-seed . writer-seed.json')
@@ -1865,14 +1930,23 @@ async function writerSeed(project, rest_) {
     settingsLine = `새로 넣음(칸 ${Object.keys(values).length}개, 자동 공개는 꺼 둠)`
   } else {
     // 다시 실행해도 사용자가 관리 화면에서 고친 값을 덮어쓰지 않는다. 비어 있는 칸만 채운다.
+    // --replace 는 말투, 지침, 쓰지 않는 말만 바꾼다. 편성과 하루 한도는 그때도 두고, 바꾸기 전 값을 파일로 남긴다.
     const fill = {}
     const kept = []
+    const changed = []
     for (const [k, v] of Object.entries(values)) {
       if (isEmptyValue(have[0][k])) fill[k] = v
-      else kept.push(k)
+      else if (flags.has('--replace') && REPLACEABLE.includes(k) && !isEmptyValue(v)) {
+        if (JSON.stringify(have[0][k]) !== JSON.stringify(v)) changed.push(k)
+      } else kept.push(k)
+    }
+    if (changed.length) {
+      keepOldSettings(project, have[0])
+      for (const k of changed) fill[k] = values[k]
     }
     if (Object.keys(fill).length) await rest(env, 'PATCH', `/rest/v1/${T('writer_settings')}?id=eq.1`, { body: fill, headers: { Prefer: 'return=minimal' } })
-    settingsLine = `${Object.keys(fill).length ? `빈 칸만 채움(${Object.keys(fill).join(', ')})` : '채울 빈 칸이 없어요'}${kept.length ? `. 이미 있는 값은 그대로 둠(${kept.join(', ')})` : ''}`
+    const blanks = Object.keys(fill).filter((k) => !changed.includes(k))
+    settingsLine = `${changed.length ? `새 값으로 바꿈(${changed.join(', ')}). ` : ''}${blanks.length ? `빈 칸만 채움(${blanks.join(', ')})` : '채울 빈 칸이 없어요'}${kept.length ? `. 이미 있는 값은 그대로 둠(${kept.join(', ')})` : ''}`
   }
   if (src.auto_publish !== undefined) settingsLine += '. 자동 공개는 이 명령으로 바꾸지 않아요(관리 화면에서 직접 정해요)'
 
@@ -2154,6 +2228,38 @@ function readDraft(project, arg, command) {
 /** 머리말의 목록 칸. 한 줄로 적은 것도 받는다. 쉼표로 나누지 않는다(문장이 들어가는 칸이다). "없음"은 빈 것으로 본다 */
 const sentences = (v) => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map((x) => String(x).replace(/^\s*-\s+/, '').trim()).filter((x) => x && !/^(없음|없어요|해당 없음)\.?$/.test(x))
 
+// 문장이 어색할 때 나는 티. 공개를 막지 않고 다듬을 곳으로만 알린다
+const STOCK_PHRASES = ['안녕하세요', '이번 글에서는', '이 글에서는', '알아보겠습니다', '살펴보겠습니다', '알아볼까요', '매우 중요합니다', '무엇보다 중요', '도움이 되셨', '도움이 되길', '결론적으로', '마무리하며']
+const STIFF_ENDINGS = ['하시면', '하십시오', '시기 바랍니다', '시나요', '습니까?', '입니까?']
+
+/** 본문에서 다듬으면 좋을 곳. 목록, 표, 소제목은 보지 않는다 */
+function styleHints(body) {
+  const hints = []
+  const paragraphs = body.replace(/(```|~~~)[\s\S]*?\1/g, '').split(/\n\s*\n/).map((x) => x.trim()).filter((x) => x && !/^(#|[-*+]\s|\d+[.)]\s|>|\||!\[)/.test(x))
+  const split = (p) => p.replace(/\s+/g, ' ').split(/(?<=[.?!])\s+/).filter((x) => x.length > 3)
+  const list = (words) => words.map((w) => [w, countAll(body, w)]).filter(([, n]) => n).map(([w, n]) => `'${w}' ${n}번`)
+  const stock = list(STOCK_PHRASES)
+  if (stock.length) hints.push(`상투적인 말: ${stock.join(', ')}. 빼거나 독자의 상황으로 바꿔 주세요.`)
+  const stiff = list(STIFF_ENDINGS)
+  if (stiff.length) hints.push(`지나친 높임말이나 딱딱한 질문: ${stiff.join(', ')}. '~하면 됩니다', '~나요?'로 바꿔 주세요.`)
+  const long = paragraphs.filter((p) => split(p).length >= 4)
+  if (long.length) hints.push(`네 문장이 넘는 문단 ${long.length}개. 한두 문장으로 나눠 주세요. 첫 자리: "${long[0].slice(0, 30)}…"`)
+  // 끝 세 글자가 같은 문장이 네 번 이어지는 곳
+  const all = paragraphs.flatMap(split)
+  const tail = (x) => x.replace(/[^가-힣]+$/, '').slice(-3)
+  let run = 1
+  const streaks = []
+  for (let i = 1; i <= all.length; i++) {
+    if (i < all.length && tail(all[i]) && tail(all[i]) === tail(all[i - 1])) run++
+    else {
+      if (run >= 4) streaks.push(`'${tail(all[i - 1])}' ${run}번`)
+      run = 1
+    }
+  }
+  if (streaks.length) hints.push(`같은 끝말이 이어지는 곳: ${streaks.join(', ')}. 문장을 잇거나 끝말을 섞어 주세요.`)
+  return hints
+}
+
 /** 초안의 자동 검사. findings 는 고쳐야 하는 것, passed 는 내용을 빼서 짧아졌으므로 넘어간 것 */
 function inspectDraft({ data, body }, settings) {
   const lim = guideLimits(settings.guide)
@@ -2199,7 +2305,7 @@ function inspectDraft({ data, body }, settings) {
   else if (chars(metaDesc) < 80 || chars(metaDesc) > 120) findings.push(`검색용 설명(meta_description)이 ${chars(metaDesc)}자예요. 기준은 80~120자예요.`)
   const dashes = countAll(everything, EM_DASH)
   if (dashes) findings.push(`긴 줄표 문자(U+2014)가 ${dashes}번 나와요. 쉼표나 마침표로 바꿔 주세요.`)
-  return { title, metaTitle, metaDesc, sources, findings, passed, fixed, removed, polished, unsure, hold, clean: !findings.length && !unsure.length && !hold }
+  return { title, metaTitle, metaDesc, sources, findings, passed, fixed, removed, polished, unsure, hold, style: styleHints(body), clean: !findings.length && !unsure.length && !hold }
 }
 
 /** 썸네일에 얹을 글자와 그림에 그릴 장면. 초안에 없으면 null */
@@ -2235,10 +2341,12 @@ async function writerCheck(project, rest_) {
   const env = needKeys(project, ...LOCAL_SUPABASE)
   const settings = await readWriterSettings(project, env)
   const c = inspectDraft(draft, settings)
-  if (JSON_OUT) log(JSON.stringify({ clean: c.clean, unfixed_mode: unfixedMode(settings), findings: c.findings, unsure: c.unsure, hold: c.hold, passed: c.passed }, null, 2))
+  if (JSON_OUT) log(JSON.stringify({ clean: c.clean, unfixed_mode: unfixedMode(settings), findings: c.findings, unsure: c.unsure, hold: c.hold, passed: c.passed, style: c.style }, null, 2))
   else {
     log(c.findings.length ? `고칠 것 ${c.findings.length}개` : '자동 검사: 걸린 것 없음')
     for (const x of c.findings) log(`  - ${x}`)
+    if (c.style.length) log(`다듬을 곳 ${c.style.length}개(공개를 막지는 않아요)`)
+    for (const x of c.style) log(`  - ${x}`)
     if (c.unsure.length) log(`확인하지 못한 채 남은 내용 ${c.unsure.length}개`)
     for (const x of c.unsure) log(`  - ${x}`)
     if (c.hold) log(`올리지 않는 까닭: ${c.hold}`)
@@ -2619,6 +2727,7 @@ const COMMANDS = {
   'import-content': importContent,
   backup,
   'writer-seed': writerSeed,
+  'writer-add': writerAdd,
   'writer-next': writerNext,
   'writer-note': writerNote,
   'writer-release': writerRelease,

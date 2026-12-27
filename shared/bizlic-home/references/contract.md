@@ -199,13 +199,18 @@
 |---|---|---|
 | `writer_settings.id` | 정수 | 늘 `1` |
 | `tone` | `jsonb` | `{ "voice": 말투, "reader": 독자, "rules": [문장 규칙], "examples": [{ "before": …, "after": … }] }` |
-| `guide` | `jsonb` | `{ "min_chars": 1500, "max_chars": 2000, "min_headings": 3, "max_headings": 5, "rules": [지침 문장] }` |
+| `guide` | `jsonb` | `{ "standard": 1, "min_chars": 1500, "max_chars": 2300, "min_headings": 5, "max_headings": 7, "rules": [지침 문장], "business": [내 사업 이야기], "sample": { "note": …, "title": …, "body": … } }`. 소제목 수는 `핵심 요약` 과 `자주 받는 질문` 을 함께 센 것이다. `standard` 가 없으면 0.6 판까지의 설정이다 |
 | `schedule` | `jsonb` | `{ "days": ["mon"], "write_time": "08:00", "time": "09:00", "count": 1 }`. `days` 는 영어 세 글자 소문자(`sun`~`sat`), `write_time` 은 글 쓰는 시각, `time` 은 공개 시각(모두 한국 시각), `count` 는 한 번에 쓰는 편수(1~3) |
 | `banned_words` | `text[]` | 쓰지 않는 말 |
 | `auto_publish` | `boolean` | 기본 `false` |
 | `button_daily_limit`, `image_daily_limit` | 정수 | 기본 `5`, `10` |
 | `writer_topics.good_months` | `integer[]` | 쓰기 좋은 달. 비면 언제나 |
 | `writer_topics.post_id` | `posts.id` 와 같은 종류 | 쓴 글. 글을 지우면 비운다(`on delete set null`) |
+
+- `tone`, `guide`, `banned_words` 의 첫 값은 글쓰기 설정 스킬의 `write/references/writing-standard.json` 에서 가져온다. 글을 쓰는 세 길(노트북, 버튼, 홈페이지 서버)은 이 칸만 읽으므로, 글에 반영할 것은 모두 여기에 적는다.
+- `business` 는 주인이 직접 알려 준 사실이다. 한 줄에 하나씩 적고, 손님을 알아볼 수 있는 내용은 넣지 않는다. 비어 있어도 된다.
+- 화면에서 설정을 저장할 때는 읽은 값에 고친 칸만 바꿔 넣는다. 화면에 없는 이름도 남긴다.
+- `bh.mjs writer-add` 파일의 모양: `{ "tone_rules": [], "examples": [{ "before": …, "after": … }], "guide_rules": [], "business": [], "banned_words": [], "remove": [] }`. 필요한 것만 적는다. 바꾸기 전 값은 `.bizlic-home/backups/` 에 남는다.
 
 카톡 알림이 더하는 표: **`kakao_tokens`**(한 줄, `id = 1`. `rest_api_key`, `client_secret`, `access_token`, `access_expires_at`, `refresh_token`, `refresh_expires_at`, `updated_at`. `client_secret` 은 비어도 된다. 카카오 값은 버셀 환경 변수에 두지 않고 이 잠긴 표에만 둔다), **`notify_log`**(`id`, `kind`, `ok`, `detail`, `created_at`. `detail` 에 고객 이름과 연락처를 적지 않는다).
 
@@ -336,7 +341,9 @@
 6. 어느 값이든, 빼고 나니 독자의 질문에 답이 되지 않으면 올리지 않고 숨긴 글로 둔다.
 7. 고친 것, 뺀 것, 다듬은 것, 남은 것은 글의 `review_notes` 에 적는다.
 
-- 이 칸이 없는 DB 는 `review` 로 다룬다. 바꾸는 곳은 관리 화면의 `/admin/writer` 와 `bh.mjs writer-unfixed` 다.
+**다듬을 곳.** 자동 검사는 문장이 어색할 때 나는 티도 센다: 상투적인 말("안녕하세요", "이번 글에서는", "알아보겠습니다", "매우 중요합니다" 등), 지나친 높임말과 딱딱한 질문("~하시면", "~하십시오", "~습니까?"), 네 문장이 넘는 문단, 끝 세 글자가 같은 문장이 네 번 이어지는 곳. 공개를 막지 않고 `확인할 것` 에도 적지 않는다. 노트북의 글쓰기 일꾼은 이것만 걸려도 한 번 고치게 한다(구독에 포함). 홈페이지 자동 글쓰기는 다른 까닭으로 다시 고칠 때만 함께 보낸다(이것만으로 API 를 더 부르지 않는다).
+
+- `unfixed_mode` 칸이 없는 DB 는 `review` 로 다룬다. 바꾸는 곳은 관리 화면의 `/admin/writer` 와 `bh.mjs writer-unfixed` 다.
 - 자동 공개를 켜고 끄는 칸(`auto_publish`, `server_auto_publish`)은 그대로 따로 있다. `unfixed_mode` 를 바꿔도 자동 공개는 저절로 켜지지 않는다.
 - 숨긴 글을 나중에 고치는 것은 `bh.mjs writer-open` 으로 꺼내 고친 뒤 `writer-save --post` 로 넣는다. 이때는 늘 숨긴 글로 둔다.
 

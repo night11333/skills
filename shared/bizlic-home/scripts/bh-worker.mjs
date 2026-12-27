@@ -223,7 +223,7 @@ const fixPromptFor = (j, check) => `/bizlic-home-writer:write 일꾼이 시작�
 - 다 고치면 "초안을 고쳤어요" 한 줄로 끝내.
 
 걸린 것
-${[...check.findings, ...check.unsure.map((x) => `확인하지 못한 채 남은 내용: ${x}`)].map((x) => `- ${x}`).join('\n')}
+${[...check.findings, ...(check.style ?? []), ...check.unsure.map((x) => `확인하지 못한 채 남은 내용: ${x}`)].map((x) => `- ${x}`).join('\n')}
 
 ${JSON.stringify(briefOf(j), null, 2)}
 `
@@ -255,10 +255,11 @@ async function fixDraft(cfg, job, claude, args, left) {
   }
   try {
     const check = await look()
-    const need = check.findings.length || (check.unfixed_mode === 'drop' && check.unsure.length)
+    const style = check.style ?? [] // 다듬을 곳. 공개를 막지는 않지만 한 번 고치게 한다
+    const need = check.findings.length || style.length || (check.unfixed_mode === 'drop' && check.unsure.length)
     if (check.hold || !need) return
     if (left < FIX_MIN) return log('검사에 걸린 것이 있지만 시간이 모자라 고치지 않았어요')
-    log(`검사에 걸린 것을 고쳐요(${check.findings.length + check.unsure.length}개)`)
+    log(`검사에 걸린 것을 고쳐요(${check.findings.length + style.length + check.unsure.length}개)`)
     const first = readFileSync(DRAFT, 'utf8')
     const r = await runClaude(claude.path, args, { input: fixPromptFor(job, check), limit: left })
     const text = existsSync(DRAFT) ? readFileSync(DRAFT, 'utf8') : ''
