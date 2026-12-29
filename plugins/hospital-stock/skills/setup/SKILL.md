@@ -45,7 +45,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/install.mjs" <명령> <병원 프로그램 폴
 폴더: 인자로 받은 경로, 없으면 지금 대화의 폴더. 바로 `check <폴더>` 를 실행한다.
 
 - `바탕(hospital-base)이 아닌 것 같아요` → 이 스킬은 바탕 위에 더하는 것이라고 알리고, 바탕 스킬(`/hospital-base:setup`)을 먼저 하게 한다.
-- `.env 수파베이스 키: 없음` → 1파트에서 만든 작업 폴더의 `.env` 에 `SUPABASE_ACCESS_TOKEN` 줄이 없거나 비어 있다. 수파베이스에서 키를 받아 사용자가 `.env` 에 직접 적게 안내한다. 키를 채팅에 붙여 넣지 않게 한다.
+- `.env 수파베이스 키: 없음` → 1파트에서 만든 작업 폴더의 `.env` 에 `SUPABASE_ACCESS_TOKEN` 줄이 없거나 비어 있다. `/keys:setup` 으로 수파베이스 키를 넣게 한다. 키를 채팅에 붙여 넣지 않게 한다.
 - `이미 넣음` 이 대부분이면 이미 설치한 프로젝트다. 무엇을 다시 할지(규정만 바꾸기 등) 묻는다.
 - `그대로 둠(다른 스킬과 같이 쓰는 파일)` 은 근태관리 스킬 등이 먼저 넣은 파일이다. 손대지 않아도 된다.
 - `node` 가 없다고 나오면 바탕을 설치할 때 깐 노드가 지워진 것이다. https://nodejs.org 의 LTS 판을 설치하게 안내한다.
@@ -78,9 +78,9 @@ node "${CLAUDE_SKILL_DIR}/scripts/install.mjs" <명령> <병원 프로그램 폴
 
 1. `copy <폴더>` 를 실행한다.
 2. `합쳐야 하는 파일` 이 있으면 파일마다:
-   1. `git merge-file -p <폴더>/<파일> .skill-merge/hospital-stock/<파일>.base .skill-merge/hospital-stock/<파일>.next` 로 먼저 합쳐 본다. 결과를 그 파일에 쓴다.
+   1. `git merge-file <폴더>/<파일> .skill-merge/hospital-stock/<파일>.base .skill-merge/hospital-stock/<파일>.next` 로 먼저 합친다. 결과가 그 파일에 바로 들어간다.
    2. 충돌 표시(`<<<<<<<`)가 남으면 두 쪽을 모두 살려 직접 합친다. 병원이 고친 것과 다른 스킬이 더한 것(근태 메뉴, 근태 설정 탭 등)은 그대로 두고, 이 스킬이 더한 것(재고 메뉴, 재고 화면 연결, 설정의 '재고' 탭, 홈의 재고 카드)을 넣는다.
-   3. `src/layout/nav.test.ts` 에서 충돌이 나면, 역할마다 보이는 메뉴 목록에 두 스킬의 메뉴를 모두 넣는다. 재고 메뉴는 '인사·근태' 다음, '설정' 앞에 온다(직원: `/stock`, `/stock/tx`. 실장·팀장: 여기에 `/stock/reorder`, `/stock/count`, `/stock/items`, `/stock/materials`). 메뉴 수는 하나 늘어난다.
+   3. `src/layout/nav.test.ts` 에서 충돌이 나면, 역할마다 보이는 메뉴 목록에 두 스킬의 메뉴를 모두 넣는다. 재고 메뉴는 '인사·근태' 다음, '설정' 앞에 온다(직원: `/stock`, `/stock/tx`. 실장·팀장: 여기에 `/stock/reorder`, `/stock/count`, `/stock/items`, `/stock/materials`). '재고 입출고' 표시가 있는 직원의 줄에도 근태 메뉴(`/alerts`, `/hr/schedule`, `/hr/leave`, `/hr/attendance`)를 `/me` 다음에 넣는다. 메뉴 수는 이름과 `toBe` 의 숫자를 함께 고친다. 재고나 후기 하나만 넣었으면 54, 둘 다 넣었으면 55 이다(충돌 표시가 없어도 본다).
    4. `.base` 가 없는 파일(같은 이름의 다른 파일이 이미 있음)은 두 파일을 견주어 어떻게 할지 사용자에게 묻는다.
    5. 합친 파일마다 무엇을 살렸는지 한 줄씩 보여 준다.
 3. 다 합쳤으면 `.skill-merge` 폴더를 지운다.
@@ -127,7 +127,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/install.mjs" <명령> <병원 프로그램 폴
 
 ## 막혔을 때
 
-- `sql` 이 `(401)` 로 실패 → 수파베이스 키가 만료됐거나 틀렸다. 수파베이스에서 키를 새로 만들고, 사용자가 `.env` 의 `SUPABASE_ACCESS_TOKEN` 줄을 직접 고치게 한다.
+- `sql` 이 `(401)` 로 실패 → 수파베이스 키가 만료됐거나 틀렸다. 키 연결 스킬(`/keys:setup`)로 수파베이스 키를 새로 넣게 한다.
 - `sql` 이 `(404)` 로 실패 → `.env.local` 의 `VITE_SUPABASE_URL` 이 지금 수파베이스 프로젝트와 다르다.
 - 화면에 새 메뉴가 없다 → 브라우저를 새로 고침한다. 그래도 없으면 `src/layout/nav.ts` 가 제대로 합쳐졌는지 본다.
 - 품목 파일을 넣을 때 `병원 설정에 없는 분류예요` → 파일의 분류 이름을 [병원 설정] 의 '재고' 탭에 똑같이 적거나, 파일에서 분류를 고친다.

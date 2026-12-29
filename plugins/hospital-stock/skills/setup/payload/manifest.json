@@ -54,7 +54,7 @@
     {
       "path": "src/features/stock/CountPage.tsx",
       "kind": "new",
-      "next": "548a828ef24c9c5e"
+      "next": "6fded2f1e10319e9"
     },
     {
       "path": "src/features/stock/ItemImportModal.tsx",
@@ -64,7 +64,7 @@
     {
       "path": "src/features/stock/ItemsPage.tsx",
       "kind": "new",
-      "next": "0e76ec0e29042585"
+      "next": "b5a25937e8ac44b8"
     },
     {
       "path": "src/features/stock/MaterialsEditor.tsx",
@@ -74,7 +74,7 @@
     {
       "path": "src/features/stock/MaterialsPage.tsx",
       "kind": "new",
-      "next": "f3dd43d679d521c7"
+      "next": "1840fa719080d35a"
     },
     {
       "path": "src/features/stock/NeedStock.tsx",
@@ -94,7 +94,7 @@
     {
       "path": "src/features/stock/StockPage.tsx",
       "kind": "new",
-      "next": "46bac7bbbcfdfebf"
+      "next": "41c332a0c0921ee2"
     },
     {
       "path": "src/features/stock/StockSummaryCard.tsx",
@@ -104,7 +104,7 @@
     {
       "path": "src/features/stock/StockTxPage.tsx",
       "kind": "new",
-      "next": "3951c66c89f54c32"
+      "next": "ee2dde545e1149f5"
     },
     {
       "path": "src/features/stock/TableImportModal.tsx",

@@ -60,7 +60,7 @@ export default function MaterialsPage() {
       />
       <ErrorNote error={board.error || treatments.error ? explain(board.error ?? treatments.error) : null} />
       <Toolbar>
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="시술명, 품목명으로 찾기" className="w-56" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="시술명, 품목명으로 찾기" className="w-56!" />
         <Checkbox checked={withInactive} onChange={setWithInactive} label="쓰지 않는 시술도 보기" />
         <span className="ml-auto text-sm text-slate-500">{list.length}개</span>
       </Toolbar>

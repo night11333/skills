@@ -45,7 +45,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/install.mjs" <명령> <병원 프로그램 폴
 폴더: 인자로 받은 경로, 없으면 지금 대화의 폴더. 바로 `check <폴더>` 를 실행한다.
 
 - `바탕(hospital-base)이 아닌 것 같아요` → 이 스킬은 바탕 위에 더하는 것이라고 알리고, 바탕 스킬(`/hospital-base:setup`)을 먼저 하게 한다.
-- `.env 수파베이스 키: 없음` → 1파트에서 만든 작업 폴더의 `.env` 에 `SUPABASE_ACCESS_TOKEN` 줄이 없거나 비어 있다. 수파베이스에서 키를 받아 사용자가 `.env` 에 직접 적게 안내한다. 키를 채팅에 붙여 넣지 않게 한다.
+- `.env 수파베이스 키: 없음` → 1파트에서 만든 작업 폴더의 `.env` 에 `SUPABASE_ACCESS_TOKEN` 줄이 없거나 비어 있다. `/keys:setup` 으로 수파베이스 키를 넣게 한다. 키를 채팅에 붙여 넣지 않게 한다.
 - `이미 넣음` 이 대부분이면 이미 설치한 프로젝트다. 무엇을 다시 할지(규정만 바꾸기 등) 묻는다.
 - `node` 가 없다고 나오면 바탕을 설치할 때 깐 노드가 지워진 것이다. https://nodejs.org 의 LTS 판을 설치하게 안내한다.
 
@@ -92,7 +92,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/install.mjs" <명령> <병원 프로그램 폴
 
 1. `copy <폴더>` 를 실행한다.
 2. `합쳐야 하는 파일` 이 있으면 파일마다:
-   1. `git merge-file -p <폴더>/<파일> .skill-merge/hospital-attendance/<파일>.base .skill-merge/hospital-attendance/<파일>.next` 로 먼저 합쳐 본다. 결과를 그 파일에 쓴다.
+   1. `git merge-file <폴더>/<파일> .skill-merge/hospital-attendance/<파일>.base .skill-merge/hospital-attendance/<파일>.next` 로 먼저 합친다. 결과가 그 파일에 바로 들어간다.
    2. 충돌 표시(`<<<<<<<`)가 남으면 두 쪽을 모두 살려 직접 합친다. 병원이 고친 것(메뉴 이름, 문구, 더한 칸 등)은 그대로 두고 스킬이 더한 것(새 메뉴, 새 화면 연결, 새 설정 칸)을 넣는다.
    3. `.base` 가 없는 파일(같은 이름의 다른 파일이 이미 있음)은 두 파일을 견주어 어떻게 할지 사용자에게 묻는다.
    4. 합친 파일마다 무엇을 살렸는지 한 줄씩 보여 준다.
@@ -144,7 +144,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/install.mjs" <명령> <병원 프로그램 폴
 
 ## 막혔을 때
 
-- `sql` 이 `(401)` 로 실패 → 수파베이스 키가 만료됐거나 틀렸다. 수파베이스에서 키를 새로 만들고, 사용자가 `.env` 의 `SUPABASE_ACCESS_TOKEN` 줄을 직접 고치게 한다.
+- `sql` 이 `(401)` 로 실패 → 수파베이스 키가 만료됐거나 틀렸다. 키 연결 스킬(`/keys:setup`)로 수파베이스 키를 새로 넣게 한다.
 - `sql` 이 `(404)` 로 실패 → `.env.local` 의 `VITE_SUPABASE_URL` 이 지금 수파베이스 프로젝트와 다르다.
 - 화면에 새 메뉴가 없다 → 브라우저를 새로 고침한다. 그래도 없으면 `src/layout/nav.ts` 가 제대로 합쳐졌는지 본다.
 - 휴가 승인에서 `필수 인원보다 적어지는 날이 있어 승인할 수 없어요` → 병원 규정이 '승인 막기' 다. 다른 날을 제안하거나 [병원 설정] 에서 '한 번 더 묻고 승인' 으로 바꾼다.

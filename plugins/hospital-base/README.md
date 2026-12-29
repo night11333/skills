@@ -20,7 +20,7 @@
 ## 먼저 있어야 하는 것
 
 - 작업 폴더 `hospital` 과 그 안의 `CLAUDE.md`
-- `.env` 에 키 세 줄: `GITHUB_TOKEN`, `VERCEL_TOKEN`, `SUPABASE_ACCESS_TOKEN`(수업 자료의 양식 `12h-01-env.txt`)
+- `.env` 에 키 세 줄: `GITHUB_TOKEN`, `VERCEL_TOKEN`, `SUPABASE_ACCESS_TOKEN`(`/keys:setup` 이 적어요)
 - Node.js 20.19 이상(22 LTS 권장), Git
 - 수파베이스 조직(Organization) 하나
 

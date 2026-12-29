@@ -72,7 +72,7 @@ export default function StockTxPage() {
       <ErrorNote error={q.error || board.error ? explain(q.error ?? board.error) : null} />
       <Toolbar>
         <MonthNav value={month} onChange={setMonth} max={monthOf(today)} />
-        <Select value={kind} onChange={(e) => setKind(e.target.value)} className="w-36">
+        <Select value={kind} onChange={(e) => setKind(e.target.value)} className="w-36!">
           <option value="">모든 구분</option>
           {KINDS.map((k) => (
             <option key={k} value={k}>
@@ -80,7 +80,7 @@ export default function StockTxPage() {
             </option>
           ))}
         </Select>
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="품목명으로 찾기" className="w-48" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="품목명으로 찾기" className="w-48!" />
         <Checkbox checked={withCanceled} onChange={setWithCanceled} label="취소한 줄도 보기" />
         <span className="ml-auto text-sm text-slate-500">
           {monthKo(month)} · 입고 {live.filter((t) => t.kind === '입고').length}줄 · 그 밖 {live.filter((t) => t.kind !== '입고').length}줄

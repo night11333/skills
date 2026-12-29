@@ -44,7 +44,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/install.mjs" <명령> <병원 프로그램 폴
 폴더: 인자로 받은 경로, 없으면 지금 대화의 폴더. 바로 `check <폴더>` 를 실행한다.
 
 - `바탕(hospital-base)이 아닌 것 같아요` → 이 스킬은 바탕 위에 더하는 것이라고 알리고, 바탕 스킬(`/hospital-base:setup`)을 먼저 하게 한다.
-- `.env 수파베이스 키: 없음` → 1파트에서 만든 작업 폴더의 `.env` 에 `SUPABASE_ACCESS_TOKEN` 줄이 없거나 비어 있다. 수파베이스에서 키를 받아 사용자가 `.env` 에 직접 적게 안내한다. 키를 채팅에 붙여 넣지 않게 한다.
+- `.env 수파베이스 키: 없음` → 1파트에서 만든 작업 폴더의 `.env` 에 `SUPABASE_ACCESS_TOKEN` 줄이 없거나 비어 있다. `/keys:setup` 으로 수파베이스 키를 넣게 한다. 키를 채팅에 붙여 넣지 않게 한다.
 - `이미 넣음` 이 대부분이면 이미 설치한 프로젝트다. 무엇을 다시 할지(설정만 바꾸기 등) 묻는다.
 - 근태관리 스킬을 먼저 넣은 폴더면 `src/App.tsx`, `src/layout/nav.ts` 같은 파일이 '합쳐야 함' 으로 나온다. 2단계에서 합친다고 알린다.
 
@@ -92,9 +92,11 @@ node "${CLAUDE_SKILL_DIR}/scripts/install.mjs" <명령> <병원 프로그램 폴
 
 1. `copy <폴더>` 를 실행한다.
 2. `합쳐야 하는 파일` 이 있으면 파일마다:
-   1. `git merge-file -p <폴더>/<파일> .skill-merge/hospital-reviews/<파일>.base .skill-merge/hospital-reviews/<파일>.next` 로 먼저 합쳐 본다. 결과를 그 파일에 쓴다.
+   1. `git merge-file <폴더>/<파일> .skill-merge/hospital-reviews/<파일>.base .skill-merge/hospital-reviews/<파일>.next` 로 먼저 합친다. 결과가 그 파일에 바로 들어간다.
    2. 충돌 표시(`<<<<<<<`)가 남으면 두 쪽을 모두 살려 직접 합친다. 병원이 고친 것과 다른 스킬이 더한 것(메뉴, 화면 연결, 설정 탭)은 그대로 두고 이 스킬이 더한 것(고객 후기 메뉴, 화면 연결, 고객 후기 탭, 홈 카드)을 넣는다.
-      - 근태관리를 먼저 넣은 폴더에서는 `src/layout/nav.test.ts` 의 실장·팀장 메뉴 줄이 충돌한다. 근태관리 쪽 목록을 살리고 `'/hr/employees'` 다음에 `'/marketing/reviews'` 를 넣는다.
+      - `src/layout/nav.test.ts` 의 실장·팀장 메뉴 줄: 이미 있는 목록을 살리고 `'/settings/password'` 바로 앞에 `'/marketing/reviews'` 를 넣는다. 메뉴 수는 이름과 `toBe` 의 숫자를 함께 고친다. 재고나 후기 하나만 넣었으면 54, 둘 다 넣었으면 55 이다(충돌 표시가 없어도 본다).
+      - `src/features/settings/SettingsPage.tsx` 의 `useState<Tab | 'stock'>` 과 `useState<Tab | 'reviews'>` 는 두 줄을 남기지 않고 `useState<Tab | 'stock' | 'reviews'>` 한 줄로 합친다.
+      - `DashboardPage.tsx`, `nav.ts` 와 `SettingsPage.tsx` 의 나머지 충돌은 두 쪽 줄을 모두 남긴다.
    3. `.base` 가 없는 파일(같은 이름의 다른 파일이 이미 있음)은 두 파일을 견주어 어떻게 할지 사용자에게 묻는다.
    4. 합친 파일마다 무엇을 살렸는지 한 줄씩 보여 준다.
 3. 다 합쳤으면 `.skill-merge` 폴더를 지운다.
@@ -147,7 +149,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/install.mjs" <명령> <병원 프로그램 폴
 
 ## 막혔을 때
 
-- `sql` 이 `(401)` 로 실패 → 수파베이스 키가 만료됐거나 틀렸다. 수파베이스에서 키를 새로 만들고, 사용자가 `.env` 의 `SUPABASE_ACCESS_TOKEN` 줄을 직접 고치게 한다.
+- `sql` 이 `(401)` 로 실패 → 수파베이스 키가 만료됐거나 틀렸다. 키 연결 스킬(`/keys:setup`)로 수파베이스 키를 새로 넣게 한다.
 - `sql` 이 `(404)` 로 실패 → `.env.local` 의 `VITE_SUPABASE_URL` 이 지금 수파베이스 프로젝트와 다르다.
 - 화면에 [고객 후기] 메뉴가 없다 → 브라우저를 새로 고침한다. 직원 계정이면 [설정 > 계정·권한] 에서 '광고·마케팅' 표시가 있는지 본다.
 - [후기 넣기] 에서 '병원 설정의 쓰는 플랫폼에 없어요' → [설정 > 병원 설정 > 고객 후기] 에서 그 플랫폼을 켠다.

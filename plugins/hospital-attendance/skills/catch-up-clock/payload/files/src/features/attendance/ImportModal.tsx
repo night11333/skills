@@ -118,7 +118,7 @@ export function ImportModal({ open, onClose, employees }: { open: boolean; onClo
               닫기
             </Button>
             <Button variant="primary" onClick={() => void apply()} loading={run.isPending} disabled={!result || result.days.length === 0}>
-              {result && result.errorLines > 0 ? `빨간 줄을 빼고 ${result.days.length}건 반영` : `${result?.days.length ?? 0}건 반영`}
+              {result && result.errorLines > 0 ? `빨간 줄을 빼고 ${result.days.length}건 넣기` : `${result?.days.length ?? 0}건 넣기`}
             </Button>
           </>
         )
@@ -129,7 +129,7 @@ export function ImportModal({ open, onClose, employees }: { open: boolean; onClo
 
         {outcome ? (
           <div className="space-y-3">
-            <Note tone="ok">반영했어요. 같은 파일을 다시 올려도 기록 수는 그대로예요.</Note>
+            <Note tone="ok">넣었어요. 같은 파일을 다시 올려도 기록 수는 그대로예요.</Note>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {(
                 [
@@ -218,7 +218,7 @@ export function ImportModal({ open, onClose, employees }: { open: boolean; onClo
                         읽은 줄 <b className="tabular">{result.lines.length}</b>
                       </span>
                       <span className="text-emerald-700">
-                        반영할 줄 <b className="tabular">{result.okLines}</b>
+                        넣을 줄 <b className="tabular">{result.okLines}</b>
                       </span>
                       <span className={result.errorLines ? 'text-red-700' : 'text-slate-500'}>
                         빨간 줄 <b className="tabular">{result.errorLines}</b>
@@ -228,7 +228,7 @@ export function ImportModal({ open, onClose, employees }: { open: boolean; onClo
                       </span>
                       <Checkbox className="ml-auto" checked={onlyErrors} onChange={setOnlyErrors} label="빨간 줄만 보기" />
                     </div>
-                    {result.errorLines > 0 && <Note tone="warn">빨간 줄은 반영하지 않아요. 파일을 고쳐 다시 올리거나, 빨간 줄을 빼고 반영할 수 있어요.</Note>}
+                    {result.errorLines > 0 && <Note tone="warn">빨간 줄은 넣지 않아요. 파일을 고쳐 다시 올리거나, 빨간 줄을 빼고 넣을 수 있어요.</Note>}
                     <div className="max-h-72 overflow-auto rounded-xl border border-sand-200">
                       <table className="w-full text-sm">
                         <thead className="sticky top-0 bg-white">
@@ -254,7 +254,7 @@ export function ImportModal({ open, onClose, employees }: { open: boolean; onClo
                         </tbody>
                       </table>
                     </div>
-                    {lines.length > shownLines.length && <p className="text-xs text-slate-500">앞의 {shownLines.length}줄만 보여 줘요. 반영은 모든 줄에 해요.</p>}
+                    {lines.length > shownLines.length && <p className="text-xs text-slate-500">앞의 {shownLines.length}줄만 보여 줘요. 넣을 때는 모든 줄을 넣어요.</p>}
                     <p className="text-xs leading-relaxed text-slate-500">같은 직원의 같은 날 기록 가운데 가장 이른 것을 출근, 가장 늦은 것을 퇴근으로 넣어요. 기록이 하나뿐이면 출근만 넣어요.</p>
                   </>
                 )}

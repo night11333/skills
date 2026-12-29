@@ -173,7 +173,7 @@ export default function SettingsPage() {
             <Checkbox checked={draft.clock.self} onChange={(on) => setClock('self', on)} label="직원이 자기 화면의 출근·퇴근 버튼으로 찍기" />
             <Checkbox checked={draft.clock.file} onChange={(on) => setClock('file', on)} label="지문기에서 내려받은 파일을 실장이 올리기" />
             </div>
-            <Note>단말기를 쓰려면 [계정·권한]에서 역할이 '출퇴근 단말기'인 계정을 만들어 태블릿에 로그인해 두세요. 직원은 내 화면에서 PIN을 정해요.</Note>
+            <Note>단말기를 쓰려면 직원 명부의 [직원 등록]에서 역할이 '출퇴근 단말기'인 계정을 만들어 태블릿에 로그인해 두세요. 직원은 내 화면에서 PIN을 정해요.</Note>
           </div>
         </Card>
       )}

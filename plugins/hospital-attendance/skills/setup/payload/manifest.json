@@ -183,7 +183,7 @@
       "path": "src/features/settings/SettingsPage.tsx",
       "kind": "change",
       "base": "d9fbe63c16f72f97",
-      "next": "eb3fa7e20a563137"
+      "next": "661e4f41aa3e0bf6"
     },
     {
       "path": "src/features/settings/ShiftsTab.tsx",

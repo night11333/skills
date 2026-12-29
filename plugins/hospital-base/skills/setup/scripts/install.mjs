@@ -29,13 +29,13 @@ const DRY = argv.includes('--dry')
 const REUSE = argv.includes('--reuse')
 const [cmd, projectArg, ...rest] = argv.filter((a) => !a.startsWith('--'))
 
-// 정해진 이름. 수업 자료(12h-01-env.txt, 확인 프롬프트)와 같아야 한다.
+// 정해진 이름. 키 연결 스킬(keys)과 수업의 확인 프롬프트와 같아야 한다.
 const NAME = 'hospital'
 const REGION = 'ap-northeast-2' // 서울
 const SCHEMA = 'medipeople'
 const OWNER_ID = 'owner'
 const LOGIN_DOMAIN = 'medipeople.test' // src/domain/loginId.ts 와 같다
-const ENV_NAMES = ['GITHUB_TOKEN', 'VERCEL_TOKEN', 'SUPABASE_ACCESS_TOKEN'] // 12h-01-env.txt 와 같다
+const ENV_NAMES = ['GITHUB_TOKEN', 'VERCEL_TOKEN', 'SUPABASE_ACCESS_TOKEN'] // 키 연결 스킬(keys)이 적는 이름과 같다
 
 const lf = (buf) => buf.toString('utf8').replace(/\r\n/g, '\n')
 const hash = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16)
@@ -80,7 +80,7 @@ function needKeys(...names) {
   if (DRY) return readEnv()
   const env = readEnv()
   const bad = names.filter((n) => keyState(env, n) !== 'ok')
-  if (bad.length) fail(`.env 의 ${bad.map((n) => `${n}(${KEY_LABEL[keyState(env, n)]})`).join(', ')}. 1파트의 '.env 파일 만들기'를 다시 해 주세요.`)
+  if (bad.length) fail(`.env 의 ${bad.map((n) => `${n}(${KEY_LABEL[keyState(env, n)]})`).join(', ')}. /keys:setup 을 보내 키를 넣어 주세요.`)
   return env
 }
 
@@ -246,7 +246,7 @@ async function check() {
   const nodeOk = versionOk(node, [22, 12]) || (versionOk(node, [20, 19]) && !versionOk(node, [21]))
   console.log(`노드(Node.js): ${node}${nodeOk ? '' : ' → 20.19 이상(권장 22 LTS)이 필요해요'}`)
   const g = run('git', ['--version'])
-  console.log(`깃(Git): ${g.code === 0 ? g.out.replace('git version ', '') : '없음 → 1파트 \'연결하기\' 프롬프트로 설치해요'}`)
+  console.log(`깃(Git): ${g.code === 0 ? g.out.replace('git version ', '') : '없음 → 키 연결 스킬(/keys:setup)로 설치해요'}`)
   if (/onedrive|google drive|구글 드라이브/i.test(project)) console.log(`⚠️ 폴더가 원드라이브·구글 드라이브 안에 있어요(${project}). 파일이 잠겨 설치가 실패하기 쉬워요. C:\\hospital 처럼 밖에 두는 게 좋아요.`)
 
   const env = readEnvFile('.env')
@@ -590,7 +590,7 @@ const isSecretFile = (p) => /(^|\/)\.env(\.(?!example$)[^/]*)?$/.test(p) || /(^|
 async function github() {
   const env = needKeys('GITHUB_TOKEN')
   const v = git('--version')
-  if (v.code !== 0) fail('깃(Git)이 없어요. 1파트 \'연결하기\' 프롬프트로 깃을 설치한 뒤 다시 해 주세요.')
+  if (v.code !== 0) fail('깃(Git)이 없어요. 키 연결 스킬(/keys:setup)로 깃을 설치한 뒤 다시 해 주세요.')
   const ig = existsSync(join(project, '.gitignore')) ? lf(readFileSync(join(project, '.gitignore'))) : ''
   if (!/^\.env$/m.test(ig) || !/^\.env\.\*$/m.test(ig)) fail('.gitignore 에 .env 와 .env.* 줄이 없어요. 키가 깃허브에 올라갈 수 있어 멈췄어요. copy 명령을 먼저 실행해 주세요.')
 

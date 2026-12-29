@@ -81,7 +81,7 @@ async function query(env, ref, sql) {
 
 function connect() {
   const env = readEnv()
-  if (!env.SUPABASE_ACCESS_TOKEN) fail('.env에 SUPABASE_ACCESS_TOKEN이 없어요. 수파베이스에서 키를 받아 .env 의 SUPABASE_ACCESS_TOKEN 줄에 직접 적어 주세요(채팅에 붙여 넣지 않아요).')
+  if (!env.SUPABASE_ACCESS_TOKEN) fail('.env에 SUPABASE_ACCESS_TOKEN이 없어요. /keys:setup 을 보내 수파베이스 키를 넣어 주세요(채팅에 붙여 넣지 않아요).')
   const ref = projectRef(env)
   if (!ref) fail('.env.local의 VITE_SUPABASE_URL에서 수파베이스 프로젝트를 찾지 못했어요.')
   return { env, ref }
@@ -186,8 +186,10 @@ if (cmd === 'check') {
 } else if (cmd === 'sql') {
   const dry = extra === '--dry'
   const { env, ref } = connect()
-  await query(env, ref, 'create schema if not exists medipeople_private; create table if not exists medipeople_private.skill_sql (name text primary key, hash text not null, applied_at timestamptz not null default now()); revoke all on medipeople_private.skill_sql from public;')
-  const done = new Set((await query(env, ref, 'select name from medipeople_private.skill_sql')).map((r) => r.name))
+  if (!dry) await query(env, ref, 'create schema if not exists medipeople_private; create table if not exists medipeople_private.skill_sql (name text primary key, hash text not null, applied_at timestamptz not null default now()); revoke all on medipeople_private.skill_sql from public;')
+  // 보여 주기만 할 때는 DB에 아무것도 만들지 않는다. 기록 표가 아직 없으면 넣은 것이 없는 것이다
+  const has = !dry || (await query(env, ref, "select to_regclass('medipeople_private.skill_sql') is not null as ok"))[0]?.ok
+  const done = new Set(has ? (await query(env, ref, 'select name from medipeople_private.skill_sql')).map((r) => r.name) : [])
   const todo = manifest.sql.filter((s) => !done.has(s.name))
   if (todo.length === 0) {
     console.log('✅ DB 변경 파일을 모두 넣었어요(새로 넣을 것 없음).')

@@ -35,7 +35,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/install.mjs" <check|copy> <병원 프로그램
 ## 2단계: 넣기
 
 1. `copy <폴더>` 를 실행한다.
-2. `ReorderPage.tsx` 는 `git merge-file -p <폴더>/src/features/stock/ReorderPage.tsx .skill-merge/stock-inbound/src/features/stock/ReorderPage.tsx.base .skill-merge/stock-inbound/src/features/stock/ReorderPage.tsx.next` 로 합친다. [거래명세서로 입고] 단추가 둘이 되면 하나만 남긴다.
+2. `ReorderPage.tsx` 는 `git merge-file <폴더>/src/features/stock/ReorderPage.tsx .skill-merge/stock-inbound/src/features/stock/ReorderPage.tsx.base .skill-merge/stock-inbound/src/features/stock/ReorderPage.tsx.next` 로 합친다. 결과가 그 파일에 바로 들어간다. [거래명세서로 입고] 단추가 둘이 되면 하나만 남긴다.
 3. 1단계에서 고른 대로 나머지 파일을 처리하고, 무엇을 했는지 한 줄씩 알린다. 다 끝나면 `.skill-merge` 폴더를 지운다.
 4. `npm test` 와 `npm run build` 를 실행한다. 둘 다 통과해야 한다(`src/domain/invoiceImport.test.ts` 가 정답표다).
 

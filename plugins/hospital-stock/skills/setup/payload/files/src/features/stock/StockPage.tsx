@@ -122,8 +122,8 @@ export default function StockPage() {
                 ...(controlled.length ? [{ value: 'controlled' as Tab, label: '마약류·향정' }] : []),
               ]}
             />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="품목명, 코드, 위치로 찾기" className="w-52" />
-            <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-36">
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="품목명, 코드, 위치로 찾기" className="w-52!" />
+            <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-36!">
               <option value="">모든 분류</option>
               {categories.map((c) => (
                 <option key={c} value={c}>

@@ -77,8 +77,8 @@ export default function ItemsPage() {
       />
       <ErrorNote error={board.error ? explain(board.error) : null} />
       <Toolbar>
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="품목명, 코드, 거래처로 찾기" className="w-56" />
-        <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-36">
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="품목명, 코드, 거래처로 찾기" className="w-56!" />
+        <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-36!">
           <option value="">모든 분류</option>
           {[...new Set([...categories, ...board.rows.map((r) => r.item.category)])].map((c) => (
             <option key={c} value={c}>

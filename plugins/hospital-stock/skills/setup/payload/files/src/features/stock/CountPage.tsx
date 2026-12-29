@@ -335,8 +335,8 @@ function CountEditor({ count, items, today, rights, onClosed }: { count: StockCo
             </Note>
           )}
           <Toolbar>
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="품목명으로 찾기" className="w-48" />
-            <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-36">
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="품목명으로 찾기" className="w-48!" />
+            <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-36!">
               <option value="">모든 분류</option>
               {categories.map((c) => (
                 <option key={c} value={c}>

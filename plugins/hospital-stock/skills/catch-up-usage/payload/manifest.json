@@ -19,8 +19,8 @@
     {
       "path": "src/features/stock/StockTxPage.tsx",
       "kind": "change",
-      "base": "3951c66c89f54c32",
-      "next": "e57da9eb1cbc5f2c"
+      "base": "ee2dde545e1149f5",
+      "next": "f4541c3ab62b7e68"
     },
     {
       "path": "src/features/stock/UsageImportModal.tsx",
