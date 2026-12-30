@@ -35,12 +35,12 @@ const DAYS: [string, string, string][] = [
 const VISITS: string[][] = [['진료일', '시각', '차트번호', '이름', '진료 항목'], ...DAYS.map(([d, t, item], i) => [d, t, `C-${String(9000 + i)}`, '가*명', item])]
 
 const ITEMS = [
-  { id: 'bt', name: '보툴리눔 톡신 100U', unit: '병', qty: 4 },
-  { id: 'ha', name: '히알루론산 필러 1mL', unit: '개', qty: 8 },
-  { id: 'sy', name: '주사기 1mL', unit: '개', qty: 50 },
-  { id: 'nd', name: '주사바늘 30G', unit: '개', qty: 140 },
+  { id: 'bt', name: '보톡스 100U', unit: '병', qty: 4 },
+  { id: 'ha', name: '쥬비덤 1mL', unit: '개', qty: 8 },
+  { id: 'sy', name: '일회용 주사기 1cc', unit: '개', qty: 50 },
+  { id: 'nd', name: '주사침 30G', unit: '개', qty: 140 },
   { id: 'gz', name: '멸균 거즈', unit: '팩', qty: 32 },
-  { id: 'mk', name: '마스크팩', unit: '장', qty: 25 },
+  { id: 'mk', name: '시트 마스크팩', unit: '장', qty: 25 },
 ]
 const TREATMENTS = [
   { name: '보톡스 사각턱', active: true, lines: [{ item_id: 'bt', qty: 1 }, { item_id: 'sy', qty: 1 }, { item_id: 'nd', qty: 2 }] },
@@ -104,12 +104,12 @@ describe('2026-12-18을 고른 정답표', () => {
 
   it('품목마다 지금 수량, 뺄 수량, 뺀 뒤 수량', () => {
     expect(Object.fromEntries(plan().lines.map((l) => [l.name, [l.now, l.minus, l.after]]))).toEqual({
-      '보툴리눔 톡신 100U': [4, 3, 1],
-      '주사기 1mL': [50, 3, 47],
-      '주사바늘 30G': [140, 8, 132],
-      '히알루론산 필러 1mL': [8, 2, 6],
+      '보톡스 100U': [4, 3, 1],
+      '일회용 주사기 1cc': [50, 3, 47],
+      '주사침 30G': [140, 8, 132],
+      '쥬비덤 1mL': [8, 2, 6],
       '멸균 거즈': [32, 5, 27],
-      마스크팩: [25, 6, 19],
+      '시트 마스크팩': [25, 6, 19],
     })
   })
 

@@ -32,7 +32,7 @@
     {
       "path": "src/domain/stockSkill.test.ts",
       "kind": "new",
-      "next": "e57f18ac59d5ac8d"
+      "next": "19b1e6cd94844f3a"
     },
     {
       "path": "src/features/home/DashboardPage.tsx",
@@ -64,7 +64,7 @@
     {
       "path": "src/features/stock/ItemsPage.tsx",
       "kind": "new",
-      "next": "b5a25937e8ac44b8"
+      "next": "10517e2d3df60f08"
     },
     {
       "path": "src/features/stock/MaterialsEditor.tsx",

@@ -353,7 +353,7 @@ function EditModal({
         </div>
 
         <Field label="다른 이름" help="거래명세서나 진료 목록에 다르게 적힌 이름이에요. 한 줄에 하나씩 적어요. 띄어쓰기와 대소문자는 가리지 않고 맞춰요.">
-          <Textarea rows={2} value={d.aliases} onChange={(e) => set('aliases', e.target.value)} placeholder="예: 보툴리눔톡신 100단위" />
+          <Textarea rows={2} value={d.aliases} onChange={(e) => set('aliases', e.target.value)} placeholder="예: 보톡스주 100단위" />
         </Field>
 
         <div className="space-y-3 rounded-xl border border-sand-200 p-4">
