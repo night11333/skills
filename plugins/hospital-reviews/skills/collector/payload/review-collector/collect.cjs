@@ -419,8 +419,10 @@ async function collectLogin(page, source, opts) {
   // 3. 지난번에 돈 날 이후의 후기만 읽는다. 그보다 오래된 후기가 보이면 멈춘다.
   const seen = new Set()
   let reachedOld = false
-  let lastCount = -1
-  for (let round = 0; round <= opts.maxPages; round++) {
+  let part = false
+  // 목록에 새 후기가 붙었는지는 건수와 마지막 후기로 본다.
+  const mark = (list) => `${list.length}/${list.at(-1)?.date}/${String(list.at(-1)?.content).slice(0, 40)}`
+  for (let round = 0; ; round++) {
     const got = await recipe.read(page, opts.today)
     if (got.length === 0) {
       const body = await page.locator('body').innerText().catch(() => '')
@@ -444,14 +446,25 @@ async function collectLogin(page, source, opts) {
       seen.add(key)
       items.push({ date: r.date, time: r.time ?? '', rating: r.rating, treatment: scrub(r.treatment).slice(0, 40), treated: r.treated ?? '', content })
     }
-    if (reachedOld || items.length >= opts.maxReviews || got.length === lastCount) break
-    lastCount = got.length
-    await page.mouse.wheel(0, 4000)
-    await sleep(opts.pauseMs + Math.floor(Math.random() * 1500))
-    stop = await stopReason(page, null)
-    if (stop) return { items, stop, found }
+    if (reachedOld) break
+    if (items.length >= opts.maxReviews || round >= opts.maxPages) {
+      part = true
+      break
+    }
+    // 목록 끝까지 내리고 새 후기가 붙기를 기다린다. 두 번 내려도 붙지 않으면 목록이 끝난 것으로 본다.
+    let grew = false
+    for (let tries = 0; tries < 2 && !grew; tries++) {
+      await page.locator(recipe.ready).last().scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => null)
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      await page.mouse.wheel(0, 2000)
+      await sleep(opts.pauseMs + Math.floor(Math.random() * 1500))
+      stop = await stopReason(page, null)
+      if (stop) return { items, stop, found }
+      grew = mark(await recipe.read(page, opts.today)) !== mark(got)
+    }
+    if (!grew) break
   }
-  return { items, stop: null, found }
+  return { items, stop: null, found, reachedOld, part }
 }
 
 // ---------- 실행 ----------
@@ -570,16 +583,20 @@ async function main() {
         } finally {
           await page.close().catch(() => {})
         }
-        const { items, stop, found, retry } = result
+        const { items, stop, found, retry, reachedOld, part } = result
         const rows = items.map((r) => [src.platform, r.date, r.time, r.rating, r.treatment, r.treated, r.content])
         if (found) state._hospital = { ...(state._hospital ?? {}), [src.platform]: found }
         const loginLost = /로그인/.test(stop ?? '')
         // 로그인이 풀렸거나 병원을 고르지 못해 멈췄으면 오늘 다시 돌 수 있게 기록하지 않는다.
         const again = loginLost || retry === true
         if (!again) state[src.platform] = today
-        if (!stop) state._ok = { ...(state._ok ?? {}), [src.platform]: today }
+        // 많아서 다 읽지 못한 날은 '끝까지 돈 날'로 적지 않는다. 다음에 같은 날짜부터 다시 읽는다.
+        if (!stop && !part) state._ok = { ...(state._ok ?? {}), [src.platform]: today }
         save()
         report(src, rows, stop, `(${since}부터)`, LOGIN_HEADERS)
+        const oldest = items.map((r) => r.date).sort()[0]
+        if (part) console.log(`[${src.platform}] 후기가 많아서 ${oldest} 후기까지만 읽었어요. 더 읽으려면 config.json의 maxReviews와 maxPages를 늘려 주세요.`)
+        else if (!stop && !reachedOld && oldest) console.log(`[${src.platform}] 화면의 목록이 ${oldest} 후기에서 끝났어요. 사이트에 그 앞의 후기가 더 있으면 알려 주세요.`)
         if (again) console.log(`[${src.platform}] 설정을 고치거나 다시 로그인한 뒤 오늘 다시 돌릴 수 있어요.`)
         else if (stop) console.log(`[${src.platform}] 우회하지 않아요. 그 플랫폼의 후기는 직접 복사해 '후기 넣기'에 붙여 넣어 주세요.`)
         await sleep(opts.pauseMs)

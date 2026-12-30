@@ -294,4 +294,32 @@ check('병원 이름을 고치면 그날 다시 돌아 후기를 모음', () => 
   assert.match(retry2.stdout, /\[바비톡\] 후기 2건/)
 })
 
+// ---------- 5. 후기가 많은 병원: 목록 끝까지 내려 다음 묶음을 읽음 ----------
+
+const longOut = path.join(out, 'long')
+fs.mkdirSync(longOut, { recursive: true })
+const longConfig = path.join(longOut, 'config.json')
+const runLong = (more) => {
+  fs.rmSync(path.join(longOut, '.last-run.json'), { force: true })
+  fs.writeFileSync(longConfig, JSON.stringify({ fixture: true, outDir: '.', pauseMs: 2000, maxPages: 5, maxReviews: 100, firstRunDays: 10, hospital: { name: '새봄의원' }, sources: [{ platform: '강남언니', mode: 'login', enabled: true, hospitalUrl: fileUrl('hospitals-unni-long.html') }], ...more }, null, 2))
+  const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'collect.cjs'), '--config', longConfig], { encoding: 'utf8', env: process.env, timeout: 180_000 })
+  return { text: run.stdout, state: JSON.parse(fs.readFileSync(path.join(longOut, '.last-run.json'), 'utf8')) }
+}
+const long1 = runLong({})
+check('후기가 많은 병원: 하루 3건씩 11일 치 33건을 모두 읽음', () => {
+  assert.match(long1.text, /\[강남언니\] 후기 33건/)
+  assert.equal(long1.state._ok['강남언니'], today)
+})
+const long2 = runLong({ firstRunDays: 30 })
+check('목록이 먼저 끝나면 어디서 끝났는지 알림', () => {
+  assert.match(long2.text, /\[강남언니\] 후기 45건/)
+  assert.ok(long2.text.includes(`화면의 목록이 ${kstDay(14)} 후기에서 끝났어요`))
+})
+const long3 = runLong({ maxReviews: 20 })
+check('다 읽지 못하면 알리고, 끝까지 돈 날로 적지 않음', () => {
+  assert.match(long3.text, /\[강남언니\] 후기 20건/)
+  assert.match(long3.text, /후기까지만 읽었어요/)
+  assert.equal(long3.state._ok, undefined)
+})
+
 console.log(`\n모두 ${passed}개 통과했어요.`)

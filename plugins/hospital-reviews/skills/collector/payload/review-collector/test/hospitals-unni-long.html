@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>가짜 강남언니 병원 후기, 긴 목록(시험용)</title><style>article{height:560px}</style></head>
+<body>
+<!-- 수집 도구 시험용 가짜 페이지. 후기가 많은 병원처럼 처음에는 15건만 있고, 목록 끝까지 내리면 15건씩 더 나온다.
+     하루 3건씩 45건(오늘부터 14일 전까지)이고 모두 지어낸 것이다. -->
+<h1>새봄의원</h1>
+<select id="sort"><option value="suggestionScore">추천순</option><option value="postedAt" selected>최신순</option></select>
+<ul id="list"></ul>
+<script>
+  function day(n) {
+    var d = new Date(Date.now() + 9 * 3600000 - n * 86400000)
+    return d.getUTCFullYear() + '. ' + (d.getUTCMonth() + 1) + '. ' + d.getUTCDate() + '.'
+  }
+  var shown = 0
+  var loading = false
+  function more() {
+    var html = ''
+    for (var i = shown; i < Math.min(45, shown + 15); i++) html += '<li><article><p>닉네임' + i + '</p><p>' + day(Math.floor(i / 3)) + '</p><p>10</p><p>지어낸 후기 ' + i + '번이에요.</p></article></li>'
+    shown = Math.min(45, shown + 15)
+    document.getElementById('list').insertAdjacentHTML('beforeend', html)
+    loading = false
+  }
+  more()
+  window.addEventListener('scroll', function () {
+    if (loading || shown >= 45 || window.innerHeight + window.scrollY < document.documentElement.scrollHeight - 300) return
+    loading = true
+    setTimeout(more, 800)
+  })
+</script>
+</body>
+</html>

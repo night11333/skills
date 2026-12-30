@@ -11,7 +11,7 @@
     },
     {
       "path": "review-collector/collect.cjs",
-      "hash": "314b4bc8244438f4"
+      "hash": "6cf16bb51f38f031"
     },
     {
       "path": "review-collector/config.example.json",
@@ -42,12 +42,16 @@
       "hash": "0de19c415c237fd5"
     },
     {
+      "path": "review-collector/test/hospitals-unni-long.html",
+      "hash": "cc40ce6ccc0552c6"
+    },
+    {
       "path": "review-collector/test/hospitals-unni.html",
       "hash": "8f597e9ddce42900"
     },
     {
       "path": "review-collector/test/run-test.cjs",
-      "hash": "f7dfbe25ca304e36"
+      "hash": "dc07d50f2872a695"
     },
     {
       "path": "review-collector/test/sample-output.csv",
