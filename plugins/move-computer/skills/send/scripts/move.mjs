@@ -6,7 +6,7 @@
 //   pack <폴더> [--out 폴더] [--keep-worker]   키 파일과 설정을 비밀번호로 잠근 파일 하나로 묶는다
 // 새 컴퓨터에서
 //   open <파일> [--to 폴더]        잠근 파일을 열어 키 파일과 설정을 제자리에 넣고 코드를 받는다
-//   check <폴더>                   빠진 것이 없는지, 다른 컴퓨터가 아직 글을 쓰는지, 잠들지 않는지 본다
+//   check <폴더>                   빠진 프로그램과 스킬이 없는지, 다른 컴퓨터가 아직 글을 쓰는지, 잠들지 않는지 본다
 //   code <폴더> <계정/저장소>      옮기기 파일 없이 코드만 받는다(.env 의 깃허브 키를 쓴다)
 //   where <스킬 이름>              설치한 스킬의 폴더를 알려 준다
 // 두 컴퓨터를 번갈아 쓸 때
@@ -258,6 +258,81 @@ function plugins(project) {
   return out
 }
 
+// ---------------------------------------------------------------------------
+// 스킬이 쓰는 프로그램
+// ---------------------------------------------------------------------------
+
+// 스킬마다 노드와 깃 말고 더 쓰는 프로그램. 스킬 이름은 쓰던 컴퓨터에서 옮겨 온 목록과 견준다
+const NEEDS = {
+  python: ['keys', 'law-mcp', 'kakao-connect', 'telegram-connect', 'google-connect', 'naver-blog', 'seo-aeo'],
+  playwright: ['keys', 'law-mcp', 'kakao-connect', 'telegram-connect', 'google-connect', 'naver-blog'],
+  chrome: ['keys', 'law-mcp', 'kakao-connect', 'telegram-connect', 'google-connect', 'naver-blog', 'seo-aeo', 'bizlic-home-check'],
+}
+const quiet = (file, args) => {
+  const r = spawnSync(file, args, { encoding: 'utf8', windowsHide: true, timeout: 20000 })
+  return r.status === 0 ? r.stdout.trim() : null
+}
+const subfolders = (p) => (p && existsSync(p) ? readdirSync(p).map((n) => join(p, n)) : [])
+/** 3.9 이상인 파이썬. 방금 설치해 PATH 에 아직 없는 것도 설치되는 자리에서 찾는다 */
+function findPython() {
+  const local = process.env.LOCALAPPDATA
+  const installed = WIN ? [local && join(local, 'Programs', 'Python'), process.env.ProgramFiles].flatMap(subfolders).filter((p) => /[\\/]Python3\d+$/.test(p)).map((p) => [join(p, 'python.exe')]) : []
+  for (const [file, ...args] of [...(WIN ? [['py', '-3'], ['python']] : []), ['python3'], ...installed]) {
+    const v = quiet(file, [...args, '-c', 'import sys;print("%d.%d"%sys.version_info[:2])'])
+    const [a, b] = (v ?? '').split('.').map(Number)
+    if (a === 3 && b >= 9) return { version: v, command: [file, ...args].map((x) => (x.includes(' ') ? `"${x}"` : x)).join(' '), playwright: quiet(file, [...args, '-c', 'import playwright.sync_api;print("ok")']) === 'ok' }
+  }
+  return null
+}
+function findChrome() {
+  const bases = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean)
+  const list = WIN ? bases.map((b) => join(b, 'Google', 'Chrome', 'Application', 'chrome.exe')) : MAC ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'] : ['/usr/bin/google-chrome']
+  return list.find((p) => existsSync(p)) ?? null
+}
+/** 일꾼이 부르는 클로드 코드(클로드 앱과 따로 설치하는 것)의 상태를 일꾼 스킬에게 묻는다 */
+function claudeForWorker() {
+  const writer = plugins(null)['bizlic-home-writer']
+  const tool = writer && join(writer, 'skills', 'setup', 'scripts', 'bh-worker.mjs')
+  if (!tool || !existsSync(tool)) return null
+  return spawnSync(process.execPath, [tool, 'claude'], { encoding: 'utf8', windowsHide: true, timeout: 60000 }).status
+}
+/** 법제처 MCP 처럼 클로드 코드에 이어 둔 것의 이름. 주소나 키는 읽지 않는다 */
+const mcpNames = () => Object.keys(readJson(join(HOME, '.claude.json'))?.mcpServers ?? {})
+const otherPlugins = () => Object.keys(readJson(join(HOME, '.claude', 'plugins', 'installed_plugins.json'))?.plugins ?? {}).filter((k) => !k.endsWith(`@${MARKET}`))
+
+/** 내가 만들어 쓰는 스킬과 모든 폴더에 거는 규칙. synced 는 클로드 계정을 따라 저절로 온다 */
+const PERSONAL = join(HOME, '.claude')
+function personalFiles() {
+  const root = join(PERSONAL, 'skills')
+  const skills = existsSync(root) ? walk(root).filter((p) => p.includes('/') && !p.startsWith('synced/')).map((p) => `skills/${p}`) : []
+  const list = [...(existsSync(join(PERSONAL, 'CLAUDE.md')) ? ['CLAUDE.md'] : []), ...skills]
+  return list.reduce((n, p) => n + statSync(join(PERSONAL, p)).size, 0) > 20 * MB ? [] : list
+}
+const personalNames = (list) => [...new Set(list.map((p) => (p === 'CLAUDE.md' ? '공통 규칙(CLAUDE.md)' : p.split('/')[1])))]
+
+/** 옮겨 온 스킬에 필요한데 이 컴퓨터에 없는 프로그램을 설치 방법과 함께 보여 준다 */
+function programs(line, { names, worker, naver, mcp }) {
+  const users = (what) => NEEDS[what].filter((n) => names.includes(n) || (n === 'naver-blog' && naver))
+  const how = (win, mac) => (WIN ? win : mac)
+  const [major, minor] = process.versions.node.split('.').map(Number)
+  const nodeOk = major > 20 || (major === 20 && minor >= 19)
+  line(nodeOk, `노드 ${process.versions.node}${nodeOk ? '' : ' → 20.19 이상이 필요해요'}`)
+  const gitVersion = quiet('git', ['--version'])
+  line(gitVersion, gitVersion ? '깃' : '깃이 없어요')
+  if (users('python').length) {
+    const py = findPython()
+    line(py, py ? `파이썬 ${py.version} (부르는 말: ${py.command})` : `파이썬이 없어요 → ${how('winget install -e --id Python.Python.3.12 --source winget', 'https://www.python.org/downloads/ 의 설치 파일')} (쓰는 스킬: ${users('python').join(', ')})`)
+    if (users('playwright').length) line(py?.playwright, py?.playwright ? '플레이라이트' : `플레이라이트가 없어요 → ${py ? py.command : '(파이썬 먼저 설치한 뒤) 파이썬'} -m pip install --user playwright (쓰는 스킬: ${users('playwright').join(', ')})`)
+  }
+  if (users('chrome').length) line(findChrome(), findChrome() ? '크롬' : `크롬이 없어요 → ${how('winget install -e --id Google.Chrome --source winget', 'https://www.google.com/chrome/ 의 설치 파일')} (쓰는 스킬: ${users('chrome').join(', ')})`)
+  if (worker) {
+    const c = claudeForWorker()
+    if (c === null) say('➖ 일꾼이 부르는 클로드 코드는 bizlic-home-writer 스킬을 설치한 뒤에 볼 수 있어요')
+    else line(c === 0, c === 0 ? '일꾼이 부르는 클로드 코드' : c === 6 ? '일꾼이 부르는 클로드 코드가 없어요 → bizlic-home-writer 의 안내대로 설치' : '일꾼이 부르는 클로드 코드에 로그인해야 해요 → 사용자가 직접')
+  }
+  for (const n of mcp ?? []) if (!mcpNames().includes(n)) line(false, `클로드 코드에 ${n} 연결이 없어요${n === 'law-mcp' ? ' → claude mcp add --scope user --transport http law-mcp https://www.law.go.kr/lawmcp' : ' → 쓰던 컴퓨터에서 이은 방법대로 다시 잇기'}`)
+}
+
 const kindOf = (project) => {
   if (existsSync(join(project, '.bizlic-home')) || existsSync(join(project, 'src', 'app'))) return '홈페이지'
   if (existsSync(join(project, 'src', 'workroom.config.json'))) return '업무 프로그램'
@@ -307,6 +382,11 @@ function look(project) {
   const w = workerOf(project)
   if (w) say(`글쓰기 일꾼: 이 컴퓨터에서 ${w.on ? '켜져 있어요. 묶을 때 꺼요' : '꺼져 있어요'}`)
   say(`설치한 스킬: ${Object.keys(plugins(project)).filter((n) => n !== 'move-computer').join(', ') || '목록을 찾지 못함'}`)
+  const mine = personalFiles()
+  if (mine.length) say(`내가 만든 스킬과 규칙: 옮겨요 (${personalNames(mine).join(', ')})`)
+  else if (subfolders(join(PERSONAL, 'skills')).some((d) => basename(d) !== 'synced')) say('⚠️ 내가 만든 스킬이 20MB 를 넘어 옮기지 못해요. 사용자 폴더의 .claude/skills 를 USB 로 직접 복사해 주세요.')
+  if (mcpNames().length) say(`클로드 코드에 이어 둔 것: ${mcpNames().join(', ')} (새 컴퓨터에서 다시 이어요)`)
+  if (otherPlugins().length) say(`다른 곳에서 받은 스킬: ${otherPlugins().join(', ')} (새 컴퓨터에서 직접 다시 설치해요)`)
   const left = leftBehind(project, local)
   if (left.length) say(`이 컴퓨터에만 남는 것: ${left.join(', ')}`)
 }
@@ -489,7 +569,7 @@ async function pack(project) {
         version: 1, name, kind: kindOf(project), packedAt: Date.now(), from: hostname(), home: HOME, project,
         repo: viaGithub ? { origin: repo.origin, branch: repo.branch } : null,
         who: { name: git(project, ['config', 'user.name']).out, email: git(project, ['config', 'user.email']).out },
-        files: pack64(project, local), code: pack64(project, code),
+        files: pack64(project, local), code: pack64(project, code), personal: pack64(PERSONAL, personalFiles()), mcp: mcpNames(), otherPlugins: otherPlugins(),
         naver: naverOf(project), worker: worker && { ...worker, on: worker.on || stoppedBefore, stopped: stopped || stoppedBefore }, plugins: Object.keys(plugins(project)).filter((n) => n !== 'move-computer'),
       }
       try {
@@ -532,6 +612,10 @@ async function openPack(fileArg) {
   if (/OneDrive|Google ?Drive|내 드라이브|Dropbox|iCloud/i.test(project)) say('⚠️ 자동으로 올라가는 폴더(원드라이브 등) 안이에요. 파일이 잠겨 오류가 날 수 있어요.')
   const files = Object.entries(p.files).map(([rel, b64]) => [safeJoin(project, rel), Buffer.from(b64, 'base64'), rel])
   const code = Object.entries(p.code).map(([rel, b64]) => [safeJoin(project, rel), Buffer.from(b64, 'base64')])
+  const personal = Object.entries(p.personal ?? {}).map(([rel, b64]) => {
+    if (rel !== 'CLAUDE.md' && !rel.startsWith('skills/')) stop(`옮기기 파일 안에 이상한 자리가 있어 멈췄어요: ${rel}`)
+    return [safeJoin(PERSONAL, rel), Buffer.from(b64, 'base64'), rel]
+  })
   let env = {}
   for (const name of ['.env', '.env.local']) {
     const f = files.find((x) => x[2] === name)
@@ -563,7 +647,14 @@ async function openPack(fileArg) {
       say('✅ 네이버 올리기 설정을 넣었어요. 네이버 로그인은 이 컴퓨터에서 다시 해야 해요.')
     }
   }
-  const moved = { packedAt: p.packedAt, from: p.from, envNames: Object.keys(env), worker: p.worker, naver: Boolean(p.naver), plugins: p.plugins }
+  // 이 컴퓨터에 같은 이름의 스킬이나 규칙이 있으면 건드리지 않는다
+  const ownerOf = (rel) => (rel === 'CLAUDE.md' ? rel : rel.split('/').slice(0, 2).join('/'))
+  const already = new Set([...new Set(personal.map((x) => ownerOf(x[2])))].filter((o) => existsSync(join(PERSONAL, o))))
+  const adding = personal.filter((x) => !already.has(ownerOf(x[2])))
+  for (const [to, data] of adding) put(to, data)
+  if (adding.length) say(`✅ 내가 만든 스킬과 규칙을 넣었어요: ${personalNames(adding.map((x) => x[2])).join(', ')}`)
+  if (already.size) say(`⚠️ 이 컴퓨터에 이미 있어 그대로 둔 것: ${personalNames([...already]).join(', ')}`)
+  const moved = { mcp: p.mcp ?? [], otherPlugins: p.otherPlugins ?? [], packedAt: p.packedAt, from: p.from, envNames: Object.keys(env), worker: p.worker, naver: Boolean(p.naver), plugins: p.plugins }
   put(join(MEMO, `${basename(project)}.json`), `${JSON.stringify({ ...moved, project }, null, 2)}\n`)
   const stale = Object.entries(env).filter(([, v]) => v.replace(/\\\\?/g, '/').toLowerCase().includes(slash(p.home).toLowerCase())).map(([k]) => k)
   if (stale.length) say(`⚠️ 옛 컴퓨터의 폴더가 적힌 값이 있어요. 이 컴퓨터에 맞게 고쳐야 해요: ${stale.join(', ')}`)
@@ -649,9 +740,13 @@ async function check(project) {
     line(existsSync(join(NAVER_HOME, 'config.json')), '네이버 올리기 설정')
     if (here.worker?.naver) line(w?.naver, w?.naver ? '네이버 올리기를 일꾼에게 맡겼어요' : '네이버 올리기를 아직 일꾼에게 맡기지 않았어요')
   }
+  programs(line, { names: here?.plugins ?? Object.keys(plugins(project)), worker: wanted || w, naver: here?.naver, mcp: here?.mcp })
   const have = plugins(project)
   const missing = (here?.plugins ?? []).filter((n) => !have[n])
   if (missing.length) line(false, `쓰던 컴퓨터에 있던 스킬이 아직 없어요: ${missing.join(', ')}`)
+  else if (here?.plugins?.length) line(true, `쓰던 스킬 ${here.plugins.length}개`)
+  const others = (here?.otherPlugins ?? []).filter((n) => !otherPlugins().includes(n))
+  if (others.length) say(`➖ 다른 곳에서 받아 쓰던 스킬은 직접 다시 설치해요: ${others.join(', ')}`)
   say(bad ? `확인할 것 ${bad}개` : '모두 됐어요')
 }
 
