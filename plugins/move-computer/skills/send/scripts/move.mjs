@@ -7,7 +7,7 @@
 // 새 컴퓨터에서
 //   open <파일> [--to 폴더]        잠근 파일을 열어 키 파일과 설정을 제자리에 넣고 코드를 받는다
 //   check <폴더>                   빠진 프로그램과 스킬이 없는지, 다른 컴퓨터가 아직 글을 쓰는지, 잠들지 않는지 본다
-//   code <폴더> <계정/저장소>      옮기기 파일 없이 코드만 받는다(.env 의 깃허브 키를 쓴다)
+//   code <폴더> <계정/저장소> [가지]  옮기기 파일 없이 코드만 받는다(.env 의 깃허브 키를 쓴다)
 //   where <스킬 이름>              설치한 스킬의 폴더를 알려 준다
 // 두 컴퓨터를 번갈아 쓸 때
 //   pull <폴더>                    깃허브의 최신 코드를 받는다
@@ -15,7 +15,7 @@
 // 키와 비밀번호는 화면에 내지 않는다. 비밀번호는 내 컴퓨터에서만 열리는 입력 창으로 받고 어디에도 적지 않는다.
 import { spawn, spawnSync } from 'node:child_process'
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir, hostname } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -30,7 +30,8 @@ const MAGIC = Buffer.from('MXMOVE1\n')
 const MB = 1024 * 1024
 const CODE_LIMIT = 200 * MB
 const WAIT_MINUTES = 15
-const SKIP_DIRS = new Set(['.git', 'node_modules', '.next', '.vercel', 'dist', 'build', 'out', '.temp', '.branches'])
+// 다시 만들 수 있어 옮기지 않는 폴더. build, dist, out 은 사용자가 직접 만든 것일 수 있어 넣지 않는다
+const SKIP_DIRS = ['.git', 'node_modules', '.next', '.vercel', '.temp', '.branches']
 
 const HOME = homedir()
 const WORKER_HOME = join(HOME, '.bizlic-home', 'worker')
@@ -66,10 +67,18 @@ const readJson = (p) => {
     return null
   }
 }
-const samePath = (a, b) => (WIN ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b))
+/** 바로 가기 폴더로 적혀 있어도 진짜 자리로 견준다 */
+const real = (p) => {
+  try {
+    return realpathSync.native(resolve(p))
+  } catch {
+    return resolve(p)
+  }
+}
+const samePath = (a, b) => (WIN ? real(a).toLowerCase() === real(b).toLowerCase() : real(a) === real(b))
 /** 폴더 안에 있으면 그 폴더에서 본 자리, 밖이면 null */
 function inside(folder, p) {
-  const r = relative(resolve(folder), resolve(p))
+  const r = relative(real(folder), real(p))
   return r && !r.startsWith('..') && !isAbsolute(r) ? slash(r) : null
 }
 /** 묶음에 적힌 자리가 프로젝트 폴더를 벗어나지 않는지 본다 */
@@ -81,7 +90,10 @@ const put = (p, buf) => {
   mkdirSync(dirname(p), { recursive: true })
   writeFileSync(p, buf)
 }
-const isSecretFile = (p) => /(^|\/)\.env(\.(?!example$|sample$)[^/]*)?$/.test(p)
+const isSecretFile = (p) => /(^|\/)\.env(\.[^/]*)?$/.test(p) && !/\.(example|sample|template)$/.test(p)
+/** 스킬이 남긴 메모. .vercel/project.json 이 없으면 업무 프로그램이 버셀에 새 주소를 만든다 */
+const isMemo = (p) => p === '.bizlic-home/state.json' || p === '.vercel/project.json' || p.startsWith('.workroom/')
+const sameText = (a, b) => readFileSync(a).equals(readFileSync(b)) || readFileSync(a, 'utf8').replace(/\r\n/g, '\n') === readFileSync(b, 'utf8').replace(/\r\n/g, '\n')
 
 function folderArg(value) {
   if (!value) stop('프로젝트 폴더를 주세요.')
@@ -91,12 +103,12 @@ function folderArg(value) {
 }
 
 /** 폴더의 파일을 훑는다. 바로 가기(링크)는 따라가지 않는다 */
-function walk(root, at = root, out = []) {
+function walk(root, skip = SKIP_DIRS, at = root, out = []) {
   for (const name of readdirSync(at)) {
     const p = join(at, name)
     const s = lstatSync(p)
     if (s.isDirectory()) {
-      if (!SKIP_DIRS.has(name)) walk(root, p, out)
+      if (!skip.includes(name)) walk(root, skip, p, out)
     } else if (s.isFile()) out.push(slash(relative(root, p)))
   }
   return out
@@ -110,7 +122,7 @@ function readEnv(text) {
     const v = m[2].replace(/^["']|["']$/g, '')
     if (!v) continue
     out[m[1]] = v
-    if (v.length > 8 && !/_URL$/.test(m[1])) secrets.add(v)
+    if (v.length > 5 && (/KEY|TOKEN|SECRET|PASS|PWD|(^|_)OC$/i.test(m[1]) || /:\/\/[^/\s]*:[^/\s]*@/.test(v))) secrets.add(v)
   }
   return out
 }
@@ -140,7 +152,8 @@ function must(r, what) {
   if (!r.ok) stop(`${what}\n${r.err || r.out}`)
   return r.out
 }
-const stripLogin = (url) => url.replace(/^(https?:\/\/)[^@/]+@/, '$1')
+/** 주소에 섞인 로그인을 빼고, 깃허브의 SSH 주소는 키로 받을 수 있는 https 주소로 바꾼다 */
+const stripLogin = (url) => url.replace(/^(https?:\/\/)[^@/]+@/, '$1').replace(/^(?:ssh:\/\/)?git@github\.com[:/]/, 'https://github.com/')
 
 /** 이 폴더가 직접 깃 저장소인지, 어디로 올리는지 */
 function repoOf(project) {
@@ -148,7 +161,10 @@ function repoOf(project) {
   const origin = git(project, ['remote', 'get-url', 'origin'])
   return { origin: origin.ok ? stripLogin(origin.out) : null, branch: git(project, ['symbolic-ref', '--short', 'HEAD']).out || null }
 }
-const remoteReady = (repo, token) => Boolean(repo?.origin && repo.branch && (token || !/^https:\/\/github\.com\//.test(repo.origin)))
+/** 새 컴퓨터에서 옮긴 키만으로 받을 수 있는 저장소인가. 아니면 코드를 옮기기 파일에 넣는다 */
+const remoteReady = (repo, token) => Boolean(repo?.origin && repo.branch && (repo.origin.startsWith('file:') || (token && /^https:\/\/github\.com\//.test(repo.origin))))
+/** 예전에 깃허브에 올라간 적이 있는 키 파일. 지금 지워도 기록에 남아 있다 */
+const leakedBefore = (project) => [...new Set(git(project, ['log', '--remotes', '--format=', '--name-only', '--', ':(glob)**/.env*']).out.split('\n').filter((p) => p && isSecretFile(p)))]
 
 function fetchRemote(project, repo, token) {
   const r = git(project, ['fetch', '--quiet', 'origin'], token)
@@ -171,11 +187,19 @@ function mergeRemote(project, repo) {
   return n
 }
 
+/** 저장(커밋)하는 사람이 정해져 있지 않으면 깃이 멈춘다. 이 코드를 마지막으로 저장한 사람을 이 폴더에만 그대로 적는다 */
+function keepAuthor(project) {
+  for (const [key, format, other] of [['user.name', '%an', 'me'], ['user.email', '%ae', 'me@localhost']]) {
+    if (!git(project, ['config', key]).out) git(project, ['config', key, git(project, ['log', '-1', `--format=${format}`]).out || other])
+  }
+}
+
 function save(project, { quiet = false } = {}) {
   const repo = repoOf(project)
   const token = projectEnv(project).GITHUB_TOKEN
   if (!repo?.origin) stop('이 폴더는 아직 깃허브와 이어져 있지 않아요. 깃허브 없이도 pack 은 할 수 있어요(코드까지 파일에 넣어요).')
   if (!repo.branch) stop('깃의 작업 가지가 정해져 있지 않아요(detached HEAD). 가지를 고른 뒤 다시 해 주세요.')
+  keepAuthor(project)
   must(git(project, ['add', '-A']), '파일을 담지 못했어요(git add).')
   const tracked = git(project, ['ls-files', '-z', '--cached']).out.split('\0').filter(Boolean)
   const leaked = tracked.filter((p) => isSecretFile(p) || p.endsWith(EXT))
@@ -193,6 +217,8 @@ function save(project, { quiet = false } = {}) {
   }
   must(git(project, ['push', '--quiet', '-u', 'origin', repo.branch], token), '깃허브에 올리지 못했어요. 깃허브 키에 저장소 권한(repo)이 있는지 봐 주세요.')
   say(`✅ 깃허브에 올렸어요: ${repo.origin.replace(/\.git$/, '')}`)
+  const old = leakedBefore(project)
+  if (old.length) say(`⚠️ 예전에 깃허브에 올라간 키 파일이 있어요: ${old.join(', ')}. 지금은 빠져 있어도 깃허브의 기록에 남아 있어요. 그 안의 키는 새로 받아 바꿔야 해요.`)
 }
 
 function pull(project) {
@@ -200,6 +226,7 @@ function pull(project) {
   if (!repo?.origin || !repo.branch) stop('이 폴더는 깃허브와 이어져 있지 않아요.')
   if (git(project, ['status', '--porcelain']).out) stop('이 컴퓨터에 아직 저장하지 않은 변경이 있어요. 먼저 save 로 저장하면 최신 코드도 함께 합쳐요.')
   if (!fetchRemote(project, repo, projectEnv(project).GITHUB_TOKEN)) stop(`깃허브에 ${repo.branch} 가지가 없어요.`)
+  keepAuthor(project)
   const before = git(project, ['rev-parse', 'HEAD']).out
   const n = mergeRemote(project, repo)
   if (!n) return say('✅ 이미 최신 코드예요.')
@@ -207,20 +234,53 @@ function pull(project) {
   if (/(^|\n)(package\.json|package-lock\.json)(\n|$)/.test(git(project, ['diff', '--name-only', before, 'HEAD']).out)) say('⚠️ 부품 목록이 바뀌었어요. npm install 을 다시 해야 해요.')
 }
 
-/** 빈 폴더(또는 키 파일만 있는 폴더)에 코드를 받는다 */
+/**
+ * 빈 폴더(또는 키 파일처럼 몇 개만 든 폴더)에 코드를 받는다.
+ * 옆의 임시 폴더에 다 받은 뒤에만 옮긴다. 도중에 실패해도 폴더가 그대로라 같은 명령을 다시 할 수 있다.
+ */
 function getCode(project, origin, branch, token, who) {
   if (existsSync(join(project, '.git'))) stop('이 폴더에는 이미 깃 기록이 있어요. 최신 코드를 받으려면 pull 을 써 주세요.')
   const probe = git(HOME, ['ls-remote', '--symref', origin, 'HEAD'], token)
   if (!probe.ok) stop(`깃허브에서 코드를 받지 못했어요. 깃허브 키의 기간이 끝났거나 저장소 이름이 달라요: ${origin}\n${probe.err}`)
   const use = branch || probe.out.match(/^ref: refs\/heads\/(\S+)\s+HEAD/m)?.[1] || 'main'
   mkdirSync(project, { recursive: true })
-  must(git(project, ['init', '--quiet']), '깃을 시작하지 못했어요.')
-  git(project, ['symbolic-ref', 'HEAD', `refs/heads/${use}`])
-  must(git(project, ['remote', 'add', 'origin', origin]), '깃허브 저장소를 잇지 못했어요.')
-  if (who?.name) git(project, ['config', 'user.name', who.name])
-  if (who?.email) git(project, ['config', 'user.email', who.email])
-  must(git(project, ['fetch', '--quiet', 'origin'], token), '코드를 받지 못했어요.')
-  must(git(project, ['checkout', '--quiet', '-B', use, '--track', `origin/${use}`]), '받은 코드를 폴더에 펼치지 못했어요.')
+  const tmp = mkdtempSync(join(dirname(project), '.move-computer-'))
+  try {
+    must(git(tmp, ['init', '--quiet']), '깃을 시작하지 못했어요.')
+    git(tmp, ['symbolic-ref', 'HEAD', `refs/heads/${use}`])
+    must(git(tmp, ['remote', 'add', 'origin', origin]), '깃허브 저장소를 잇지 못했어요.')
+    if (who?.name) git(tmp, ['config', 'user.name', who.name])
+    if (who?.email) git(tmp, ['config', 'user.email', who.email])
+    must(git(tmp, ['fetch', '--quiet', 'origin'], token), '코드를 받지 못했어요.')
+    must(git(tmp, ['checkout', '--quiet', '-B', use, '--track', `origin/${use}`]), '받은 코드를 펼치지 못했어요.')
+    // 폴더에 이미 있는 파일: 키 파일과 메모는 폴더의 것을 두고, .gitignore 는 합치고, 다른 것이 다르면 멈춘다
+    const got = walk(tmp, ['.git'])
+    const same = got.filter((p) => existsSync(join(project, p)))
+    const clash = same.filter((p) => p !== '.gitignore' && !isSecretFile(p) && !isMemo(p) && !sameText(join(tmp, p), join(project, p)))
+    if (clash.length) stop(`폴더에 이미 있는 파일이 깃허브의 것과 달라 멈췄어요. 아무것도 바꾸지 않았어요: ${clash.join(', ')}`)
+    if (same.includes('.gitignore')) {
+      const lines = (p) => readFileSync(p, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)
+      const have = new Set(lines(join(tmp, '.gitignore')).map((l) => l.trim()))
+      const more = lines(join(project, '.gitignore')).filter((l) => l.trim() && !l.trim().startsWith('#') && !have.has(l.trim()))
+      if (more.length) writeFileSync(join(tmp, '.gitignore'), `${readFileSync(join(tmp, '.gitignore'), 'utf8').replace(/\s*$/, '')}\n${more.join('\n')}\n`)
+    }
+    const keep = new Set(same.filter((p) => p !== '.gitignore'))
+    for (const p of got) {
+      if (keep.has(p)) continue
+      put(join(project, p), readFileSync(join(tmp, p)))
+      if (!WIN) chmodSync(join(project, p), statSync(join(tmp, p)).mode)
+    }
+    // 깃 기록을 맨 뒤에 옮긴다. 이것이 있으면 다 받은 것이다
+    // (노드의 cpSync 는 한글이 든 경로에서 말없이 꺼져 쓰지 않는다)
+    const parts = join(project, '.git-part')
+    rmSync(parts, { recursive: true, force: true })
+    for (const p of walk(join(tmp, '.git'), [])) put(join(parts, p), readFileSync(join(tmp, '.git', p)))
+    renameSync(parts, join(project, '.git'))
+    git(project, ['checkout-index', '-a', '-q']) // 바로 가기 파일처럼 위에서 옮기지 않은 것만 채운다. 있는 파일은 건드리지 않는다
+    git(project, ['update-index', '--refresh', '-q'])
+  } finally {
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  }
   return use
 }
 
@@ -237,6 +297,29 @@ function workerOf(project) {
   const cfg = readJson(join(WORKER_HOME, 'worker.json'))
   if (!cfg?.folder || !samePath(cfg.folder, project) || !existsSync(join(WORKER_HOME, 'bh-worker.mjs'))) return null
   return { on: /글쓰기 일꾼: 켜짐/.test(workerRun('status').out), naver: Boolean(cfg.naver) }
+}
+/** 다른 폴더를 맡아 돌고 있는 일꾼의 폴더 */
+function workerElsewhere(project) {
+  const cfg = readJson(join(WORKER_HOME, 'worker.json'))
+  return cfg?.folder && !samePath(cfg.folder, project) && existsSync(join(WORKER_HOME, 'bh-worker.mjs')) && /글쓰기 일꾼: 켜짐/.test(workerRun('status').out) ? cfg.folder : null
+}
+/** 예약을 꺼도 이미 시작한 글쓰기나 네이버 올리기는 끝까지 간다. 다 마칠 때까지 기다린다 */
+async function waitWorkerIdle() {
+  const busy = () => {
+    const lock = readJson(join(WORKER_HOME, 'run.lock'))
+    if (!lock?.pid || Date.now() - lock.at > 90 * 60000) return false
+    try {
+      process.kill(lock.pid, 0)
+      return true
+    } catch (e) {
+      return e.code === 'EPERM'
+    }
+  }
+  if (busy()) say('글쓰기 일꾼이 지금 일하고 있어요. 마칠 때까지 기다려요(길면 45분).')
+  for (const until = Date.now() + 60 * 60000; busy(); ) {
+    if (Date.now() > until) stop('글쓰기 일꾼이 한 시간 넘게 끝나지 않아 멈췄어요. 잠시 뒤 다시 해 주세요.')
+    await new Promise((r) => setTimeout(r, 2000))
+  }
 }
 /** 이 폴더의 키 파일을 쓰는 네이버 설정이면 자리를 폴더에서 본 이름으로 바꿔 돌려준다 */
 function naverOf(project) {
@@ -280,7 +363,7 @@ function findPython() {
   for (const [file, ...args] of [...(WIN ? [['py', '-3'], ['python']] : []), ['python3'], ...installed]) {
     const v = quiet(file, [...args, '-c', 'import sys;print("%d.%d"%sys.version_info[:2])'])
     const [a, b] = (v ?? '').split('.').map(Number)
-    if (a === 3 && b >= 9) return { version: v, command: [file, ...args].map((x) => (x.includes(' ') ? `"${x}"` : x)).join(' '), playwright: quiet(file, [...args, '-c', 'import playwright.sync_api;print("ok")']) === 'ok' }
+    if (a === 3 && b >= 9) return { version: v, command: [slash(file), ...args].map((x) => (x.includes(' ') ? `"${x}"` : x)).join(' '), playwright: quiet(file, [...args, '-c', 'import playwright.sync_api;print("ok")']) === 'ok' }
   }
   return null
 }
@@ -304,7 +387,7 @@ const otherPlugins = () => Object.keys(readJson(join(HOME, '.claude', 'plugins',
 const PERSONAL = join(HOME, '.claude')
 function personalFiles() {
   const root = join(PERSONAL, 'skills')
-  const skills = existsSync(root) ? walk(root).filter((p) => p.includes('/') && !p.startsWith('synced/')).map((p) => `skills/${p}`) : []
+  const skills = existsSync(root) ? walk(root, ['.git', 'node_modules']).filter((p) => p.includes('/') && !p.startsWith('synced/')).map((p) => `skills/${p}`) : []
   const list = [...(existsSync(join(PERSONAL, 'CLAUDE.md')) ? ['CLAUDE.md'] : []), ...skills]
   return list.reduce((n, p) => n + statSync(join(PERSONAL, p)).size, 0) > 20 * MB ? [] : list
 }
@@ -341,7 +424,8 @@ const kindOf = (project) => {
 
 /** 깃허브에 올라가지 않는 것 가운데 옮길 것: 키 파일과 스킬이 남긴 메모 */
 function localFiles(project) {
-  return walk(project).filter((p) => isSecretFile(p) || p === '.bizlic-home/state.json' || (p.startsWith('.workroom/') && statSync(join(project, p)).size < 5 * MB))
+  const link = '.vercel/project.json'
+  return [...walk(project).filter((p) => isSecretFile(p) || (isMemo(p) && statSync(join(project, p)).size < 5 * MB)), ...(existsSync(join(project, link)) ? [link] : [])]
 }
 // 백업에는 상담한 사람의 이름과 연락처가 들어 있을 수 있어 옮기지 않는다
 const isBackup = (p) => p.startsWith('.bizlic-home/backups/')
@@ -349,11 +433,11 @@ const isBackup = (p) => p.startsWith('.bizlic-home/backups/')
 function leftBehind(project, moving) {
   const junk = /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini|next-env\.d\.ts|last-check\.json)$|\.(log|tsbuildinfo)$/
   const going = new Set([...codeFiles(project), ...moving])
-  return [...new Set(walk(project).filter((p) => !going.has(p) && !junk.test(p)).map((p) => (p.includes('/') ? `${dirname(p)}/` : p)))]
+  return [...new Set(walk(project).filter((p) => !going.has(p) && !junk.test(p)).map((p) => p.match(/^(dist|build|out)\//)?.[0] ?? (p.includes('/') ? `${dirname(p)}/` : p)))]
 }
 function codeFiles(project) {
   const listed = existsSync(join(project, '.git')) ? git(project, ['ls-files', '-z', '-co', '--exclude-standard']).out.split('\0').filter(Boolean) : walk(project)
-  return listed.filter((p) => !isSecretFile(p) && !isBackup(p) && !p.endsWith(EXT) && !p.split('/').some((x) => SKIP_DIRS.has(x)) && existsSync(join(project, p)) && lstatSync(join(project, p)).isFile())
+  return listed.filter((p) => !isSecretFile(p) && !isBackup(p) && !p.endsWith(EXT) && !p.split('/').some((x) => SKIP_DIRS.includes(x)) && existsSync(join(project, p)) && lstatSync(join(project, p)).isFile())
 }
 
 // ---------------------------------------------------------------------------
@@ -381,6 +465,7 @@ function look(project) {
   if (naver) say('네이버 올리기 설정: 옮겨요 (네이버 로그인은 새 컴퓨터에서 다시 해요)')
   const w = workerOf(project)
   if (w) say(`글쓰기 일꾼: 이 컴퓨터에서 ${w.on ? '켜져 있어요. 묶을 때 꺼요' : '꺼져 있어요'}`)
+  else if (workerElsewhere(project)) say(`⚠️ 글쓰기 일꾼이 다른 폴더를 맡고 있어요: ${workerElsewhere(project)}. 묶을 때 끄지 않아요.`)
   say(`설치한 스킬: ${Object.keys(plugins(project)).filter((n) => n !== 'move-computer').join(', ') || '목록을 찾지 못함'}`)
   const mine = personalFiles()
   if (mine.length) say(`내가 만든 스킬과 규칙: 옮겨요 (${personalNames(mine).join(', ')})`)
@@ -554,6 +639,7 @@ async function pack(project) {
   let file = join(out, `${name}-옮기기-${pad(now.getMonth() + 1)}${pad(now.getDate())}${EXT}`)
   for (let n = 2; existsSync(file); n++) file = file.replace(/(-\d+판)?\.mxmove$/, `-${n}판${EXT}`)
 
+  if (worker?.on && !flag('--keep-worker')) await waitWorkerIdle()
   await askPassword({
     making: true,
     use: async (pw) => {
@@ -565,14 +651,15 @@ async function pack(project) {
         stopped = true
         put(sentMemo, JSON.stringify({ stopped: true, at: Date.now() }))
       }
-      const value = {
-        version: 1, name, kind: kindOf(project), packedAt: Date.now(), from: hostname(), home: HOME, project,
-        repo: viaGithub ? { origin: repo.origin, branch: repo.branch } : null,
-        who: { name: git(project, ['config', 'user.name']).out, email: git(project, ['config', 'user.email']).out },
-        files: pack64(project, local), code: pack64(project, code), personal: pack64(PERSONAL, personalFiles()), mcp: mcpNames(), otherPlugins: otherPlugins(),
-        naver: naverOf(project), worker: worker && { ...worker, on: worker.on || stoppedBefore, stopped: stopped || stoppedBefore }, plugins: Object.keys(plugins(project)).filter((n) => n !== 'move-computer'),
-      }
       try {
+        if (stopped) await waitWorkerIdle()
+        const value = {
+          version: 1, name, kind: kindOf(project), packedAt: Date.now(), from: hostname(), home: HOME, project,
+          repo: viaGithub ? { origin: repo.origin, branch: repo.branch } : null,
+          who: { name: git(project, ['config', 'user.name']).out, email: git(project, ['config', 'user.email']).out },
+          files: pack64(project, local), code: pack64(project, code), personal: pack64(PERSONAL, personalFiles()), mcp: mcpNames(), otherPlugins: otherPlugins(),
+          naver: naverOf(project), worker: worker && { ...worker, on: worker.on || stoppedBefore, stopped: stopped || stoppedBefore }, plugins: Object.keys(plugins(project)).filter((n) => n !== 'move-computer'),
+        }
         writeFileSync(`${file}.tmp`, await lock(value, pw))
         renameSync(`${file}.tmp`, file)
       } catch (e) {
@@ -659,19 +746,16 @@ async function openPack(fileArg) {
   const stale = Object.entries(env).filter(([, v]) => v.replace(/\\\\?/g, '/').toLowerCase().includes(slash(p.home).toLowerCase())).map(([k]) => k)
   if (stale.length) say(`⚠️ 옛 컴퓨터의 폴더가 적힌 값이 있어요. 이 컴퓨터에 맞게 고쳐야 해요: ${stale.join(', ')}`)
   say(`폴더: ${project}`)
-  if (codeProblem) stop(`키와 설정은 넣었지만 코드를 받지 못했어요.\n${codeProblem}\n깃허브 키를 새로 넣은 뒤 이렇게 이어서 해요: code "${project}" ${p.repo.origin}`)
+  if (codeProblem) stop(`키와 설정은 넣었지만 코드를 받지 못했어요.\n${codeProblem}\n깃허브 키를 새로 넣은 뒤 이렇게 이어서 해요: code "${project}" ${p.repo.origin} ${p.repo.branch}`)
 }
 
-function codeOnly(project, where) {
+function codeOnly(project, where, branchName) {
   if (!where) stop('깃허브의 계정/저장소 이름을 주세요. 예: hong/homepage')
-  const origin = /^[\w.-]+\/[\w.-]+$/.test(where) ? `https://github.com/${where.replace(/\.git$/, '')}.git` : where
+  const origin = /^[\w.-]+\/[\w.-]+$/.test(where) ? `https://github.com/${where.replace(/\.git$/, '')}.git` : stripLogin(where)
   if (!/^(https|file):\/\//.test(origin)) stop('저장소 이름을 계정/저장소 꼴로 주세요. 예: hong/homepage')
   const token = projectEnv(project).GITHUB_TOKEN
   if (!token && origin.startsWith('https:')) stop('.env 에 깃허브 키(GITHUB_TOKEN)가 없어요. 키를 먼저 넣어 주세요.')
-  // 저장할 때 이름이 없으면 깃이 멈춘다. 깃 전체 설정에 없을 때만 저장소 주인 이름을 쓴다
-  const login = origin.match(/github\.com\/([^/]+)\//)?.[1]
-  const who = login && !git(HOME, ['config', 'user.email']).out ? { name: login, email: `${login}@users.noreply.github.com` } : null
-  const branch = getCode(project, stripLogin(origin), null, token, who)
+  const branch = getCode(project, stripLogin(origin), branchName ?? null, token, null)
   say(`✅ 코드를 받았어요 (가지 ${branch}).`)
 }
 
@@ -764,7 +848,7 @@ const COMMANDS = {
   pack: (a) => pack(folderArg(a)),
   open: (a) => openPack(a),
   check: (a) => check(folderArg(a)),
-  code: (a, b) => codeOnly(folderArg(a), b),
+  code: (a, b, c) => codeOnly(folderArg(a), b, c),
   pull: (a) => pull(folderArg(a)),
   where: (a) => where(a),
 }
