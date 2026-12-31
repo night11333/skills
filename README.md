@@ -42,6 +42,7 @@ claude plugin install seo-aeo@night11333-skills
 | [bizlic-home-image](plugins/bizlic-home-image/README.md) | 글의 표지 그림과 네이버 썸네일 만들기. 글자 없는 그림 한 장만 OpenAI 로 그리고 글자는 코드가 얹음. 글을 쓰면 저절로 붙음. 3차시 | `/bizlic-home-image:setup` |
 | [ai-connect](plugins/ai-connect/README.md) | 내가 만든 프로그램이나 홈페이지에 AI 연결하기. 클로드, ChatGPT, 제미나이 가운데 골라 키를 받고 첫 기능까지 만듦 | `/ai-connect:setup` |
 | [workroom](plugins/workroom/README.md) | 내 일에서 AI 를 적용할 곳을 찾는 인터뷰와, 그 지도대로 나 혼자 쓰는 업무 프로그램의 바탕(로그인, 대시보드, 첫 메뉴)을 만드는 스킬. 왕초보 워킹툴 제작과정 | `/workroom:interview`, `/workroom:build` |
+| [move-computer](plugins/move-computer/README.md) | 노트북에서 만든 홈페이지나 업무 프로그램을 다른 컴퓨터로 옮기기. 키 파일과 설정을 비밀번호로 잠근 파일 하나로 묶고, 새 컴퓨터에서 열어 코드까지 받음 | `/move-computer:send` `/move-computer:receive` |
 | [hospital-reviews](plugins/hospital-reviews/README.md) | 후기관리(후기 넣기, 번호 가리기, 분류, 시술·시간대 뽑기, 모아 보기)와 후기 수집기. 4파트 | `/hospital-reviews:setup` |
 
 ## 업데이트·삭제

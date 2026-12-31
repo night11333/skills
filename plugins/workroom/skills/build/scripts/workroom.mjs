@@ -501,7 +501,7 @@ async function github() {
   const push = run('git', ['push', '-u', 'origin', branch], {
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader', GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basic}` },
   })
-  if (push.code !== 0) fail(`깃허브에 올리지 못했어요. 깃허브 키에 repo 권한이 있는지 봐 주세요.\n${push.err.replaceAll(env.GITHUB_TOKEN, '<키>').replaceAll(basic, '<키>')}`)
+  if (push.code !== 0) fail(`깃허브에 올리지 못했어요. ${/rejected|fetch first|non-fast-forward/i.test(push.err) ? '깃허브에 이 폴더에 없는 내용이 먼저 올라가 있어요. 다른 컴퓨터에서 고친 것일 수 있어요. 컴퓨터 옮기기 스킬(move-computer)로 최신 코드를 받아 합쳐 주세요.' : '깃허브 키에 repo 권한이 있는지 봐 주세요.'}\n${push.err.replaceAll(env.GITHUB_TOKEN, '<키>').replaceAll(basic, '<키>')}`)
   const envOnline = (await ghApi(env, 'GET', `${repoPath}/contents/.env`, { ok: [404] })).status
   console.log(`✅ 깃허브에 올렸어요: ${repo.html_url ?? `https://github.com/${me.login}/${NAME}`} (비공개, 가지 ${branch}, .env ${envOnline === 404 ? '안 올라감' : '올라감 ⚠️'})`)
   if (envOnline !== 404) fail('.env 가 깃허브에 있어요. 키 세 개를 모두 새로 받고, 저장소에서 .env 를 지워야 해요.')

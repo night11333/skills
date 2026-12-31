@@ -950,7 +950,7 @@ async function github(project, rest_) {
     if (git(project, 'diff', '--cached', '--quiet').code !== 0 && git(project, 'commit', '-m', '메모 저장(깃허브에 처음 올림)').code === 0) push = pushNow()
   }
   if (push.code !== 0) {
-    const why = /rejected|fetch first|non-fast-forward/i.test(push.err) ? '깃허브 저장소에 이 폴더에 없는 내용이 먼저 올라가 있어요. 다른 이름으로 새 저장소를 만들거나, Claude 에게 두 내용을 합쳐 달라고 해 주세요.' : '깃허브 키에 저장소 권한(repo)이 있는지 봐 주세요.'
+    const why = /rejected|fetch first|non-fast-forward/i.test(push.err) ? '깃허브 저장소에 이 폴더에 없는 내용이 먼저 올라가 있어요. 다른 컴퓨터에서 고친 것일 수 있어요. 새 저장소를 만들지 말고, 컴퓨터 옮기기 스킬(move-computer)로 최신 코드를 받아 합쳐 주세요.' : '깃허브 키에 저장소 권한(repo)이 있는지 봐 주세요.'
     fail(`깃허브에 올리지 못했어요. ${why}\n${push.err}`)
   }
   const online = []
