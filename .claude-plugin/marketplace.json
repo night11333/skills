@@ -281,7 +281,7 @@
     {
       "name": "move-computer",
       "source": "./plugins/move-computer",
-      "description": "노트북에서 클로드 코드로 만든 홈페이지나 업무 프로그램을 다른 컴퓨터로 옮깁니다. 키 파일(.env)과 설정을 비밀번호로 잠근 파일 하나로 묶고, 새 컴퓨터에서 그 파일을 열어 코드까지 받아 이어서 관리하게 합니다. 키를 새로 받지 않아도 됩니다.",
+      "description": "노트북에서 클로드 코드로 만든 홈페이지나 업무 프로그램을 다른 컴퓨터로 옮깁니다. 키 파일(.env)과 설정을 비밀번호로 잠가 내 깃허브의 비공개 저장소로 보내고, 새 컴퓨터에서 받아 이어서 관리하게 합니다. 받은 뒤에는 깃허브에서 지웁니다. 키를 새로 받지 않아도 됩니다.",
       "category": "productivity",
       "keywords": ["move", "computer", "env", "github", "beginner", "korean"]
     }
