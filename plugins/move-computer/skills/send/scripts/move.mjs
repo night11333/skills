@@ -147,7 +147,8 @@ function git(project, args, token) {
     secrets.add(basic)
     Object.assign(env, { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader', GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basic}` })
   }
-  const r = spawnSync('git', ['-c', 'core.quotepath=false', ...args], { cwd: project, env, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * MB })
+  // 키를 줄 때는 이 컴퓨터에 저장된 깃허브 로그인을 쓰지 않는다. 키가 틀리면 깃이 그 로그인까지 틀린 것으로 보고 지운다
+  const r = spawnSync('git', ['-c', 'core.quotepath=false', ...(token ? ['-c', 'credential.helper='] : []), ...args], { cwd: project, env, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * MB })
   if (r.error?.code === 'ENOENT') stop('깃(Git)이 없어요. 깃을 설치한 뒤 다시 해 주세요.')
   return { ok: r.status === 0, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() }
 }
@@ -427,8 +428,16 @@ function codeWindow(code) {
   }
 }
 
-async function githubLogin() {
-  const gh = await ghProgram()
+/**
+ * 이 컴퓨터에 이미 있는 깃허브 로그인. 윈도우와 맥의 로그인 보관함은 설정 폴더를 따로 써도 하나를 함께 쓴다.
+ * 그래서 새로 로그인하면 원래 로그인이 지워진다. 살아 있는 로그인이 있으면 새로 로그인하지 않는다
+ */
+async function keptLogin(gh) {
+  const token = remember(quiet(gh, ['auth', 'token', '--hostname', 'github.com']))
+  return token && (await api(token, '/')).status !== 401 ? token : null
+}
+
+async function githubLogin(gh) {
   rmSync(LOGIN, { recursive: true, force: true })
   mkdirSync(LOGIN, { recursive: true })
   const ok = await new Promise((done) => {
@@ -476,14 +485,17 @@ async function findBoxes(token, only) {
 async function getBox() {
   const only = option('--repo')
   if (only && !/^[\w.-]+\/[\w.-]+$/.test(only)) stop('저장소 이름을 계정/저장소 꼴로 주세요. 예: hong/workroom')
-  // 이 컴퓨터에 이미 해 둔 로그인을 먼저 써 보고, 없으면 새로 로그인한다
-  const tries = flag('--login') ? [] : [() => remember(quiet('gh', ['auth', 'token', '--hostname', 'github.com'])), () => (existsSync(join(LOGIN, 'hosts.yml')) ? remember(savedLogin(existsSync(GH_HOME) ? join(GH_HOME, findIn(GH_HOME, WIN ? 'gh.exe' : 'gh') ?? '') : 'gh')) : null)]
-  let token = null
-  let found = null
-  for (const next of [...tries, githubLogin]) {
-    token = await next()
-    found = token && (await findBoxes(token, only))
-    if (found) break
+  const gh = await ghProgram()
+  // 이 컴퓨터에 원래 있던 로그인 → 앞서 이 도구로 한 로그인 → 새 로그인 차례로 본다
+  let token = await keptLogin(gh)
+  const kept = Boolean(token)
+  if (kept && flag('--login')) stop('이 컴퓨터에 이미 쓰고 있는 깃허브 로그인이 있어서 바꾸지 않았어요. 그 로그인을 바꿔도 되면 gh auth login --web 으로 바꾼 뒤 --login 없이 다시 해 주세요.')
+  if (!token && !flag('--login') && existsSync(join(LOGIN, 'hosts.yml'))) token = remember(savedLogin(gh))
+  let found = token && (await findBoxes(token, only))
+  if (!found && kept) stop('이 컴퓨터의 깃허브 로그인으로는 내 저장소를 볼 수 없어요. gh auth login --web 으로 다시 로그인한 뒤 해 주세요.')
+  if (!found) {
+    token = await githubLogin(gh)
+    found = await findBoxes(token, only)
   }
   const boxes = (found ?? []).filter((b) => b.file)
   if (!boxes.length) {
