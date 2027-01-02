@@ -26,7 +26,7 @@ claude plugin install seo-aeo@night11333-skills
 |---|---|---|
 | [seo-aeo](plugins/seo-aeo/README.md) | 홈페이지 SEO·AEO 점검과 최적화 파일 만들기, 구글 서치콘솔·빙 웹마스터 도구 등록, 네이버 서치어드바이저 단계별 안내 | `/seo-aeo:setup 홈페이지주소` |
 | [naver-blog](plugins/naver-blog/README.md) | 홈페이지(Next.js + 수파베이스)에 공개한 블로그 글을 네이버 블로그에 올리기. 원문과 비교해 같을 때만 발행 | `/naver-blog:setup 홈페이지주소` |
-| [prepare](plugins/prepare/README.md) | 작업 폴더 만들기. 위치·이름·권한 모드·CLAUDE.md 를 물어 폴더와 설정 파일을 만듦 | `/prepare:setup` |
+| [prepare](plugins/prepare/README.md) | 작업 폴더 준비하기. 지금 연 폴더를 쓸지 새로 만들지, 권한 모드와 CLAUDE.md 를 물어 설정 파일을 만듦 | `/prepare:setup` |
 | [keys](plugins/keys/README.md) | 깃허브·버셀·수파베이스 키를 입력 창으로 받아 `.env` 만들고 연결 확인 | `/keys:setup` |
 | [kakao-connect](plugins/kakao-connect/README.md) | 카카오톡 나에게 보내기 연결. 키를 받아 리다이렉트 URI 를 알려 주고 토큰 저장, 시험 카톡. 업무 프로그램이면 매일 아침 오늘 챙길 건수를 카톡으로 | `/kakao-connect:setup` |
 | [google-connect](plugins/google-connect/README.md) | 내 구글 캘린더와 지메일을 업무 프로그램에 연결. 대시보드에 오늘 캘린더와 받은 메일, 확인한 기록을 캘린더에 올리기, 메일 초안 넣기(보내지는 않음) | `/google-connect:setup` |
