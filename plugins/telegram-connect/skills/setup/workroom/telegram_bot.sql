@@ -34,7 +34,8 @@ grant select, insert on public.notify_log to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
 -- 봇이 받은 글을 기록으로 넣는다. 늘 '아직 확인하지 않음'으로 들어간다.
--- 주인 계정(owner)의 기록으로 넣는다. 서버 함수만 부를 수 있다.
+-- 내 계정의 기록으로 넣는다. 아이디는 사람마다 달라서 바탕 스킬이 만든 첫 계정(주소가 @workroom.test)으로 찾는다.
+-- 아이디가 owner 로 정해져 있던 때에 만든 프로그램은 그 계정을 먼저 본다. 서버 함수만 부를 수 있다.
 create or replace function public.telegram_add_record(p_menu text, p_data jsonb)
 returns uuid
 language sql
@@ -44,7 +45,8 @@ as $$
   insert into public.records (owner, menu, data, confirmed, source)
   select u.id, p_menu, p_data, false, 'me'
   from auth.users u
-  where lower(u.email) = 'owner@workroom.test'
+  where lower(u.email) like '%@workroom.test'
+  order by (lower(u.email) = 'owner@workroom.test') desc, u.created_at, u.id
   limit 1
   returning id
 $$;

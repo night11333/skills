@@ -12,8 +12,8 @@
 //   sql <폴더> <파일.sql> [--again]     SQL 파일 하나를 DB 에 넣는다. 같은 파일은 두 번 넣지 않는다
 //   schema <폴더>                       DB 구조(표, 칸, 권한, 규칙, 함수, 보관함)를 보여 준다. 줄 내용은 읽지 않는다
 //   signup-off <폴더>                   새 가입을 끈다
-//   admin-user <폴더> <이메일> [--reset] 관리자 계정을 만들고 명단(admins)에 넣는다. 임시 비밀번호는 .env.local 에만 적는다
-//   admin-user-clean <폴더>             .env.local 의 임시 비밀번호 줄을 지운다
+//   admin-user <폴더> [이메일] [--reset] 이메일과 비밀번호를 정하는 입력 창을 띄워 관리자 계정을 만들고 명단(admins)에 넣는다. --reset 은 잊은 비밀번호를 새로 정한다
+//   admin-user-clean <폴더>             전에 쓰던 임시 비밀번호 줄이 .env.local 에 남아 있으면 지운다
 //   secret <폴더> <이름> [--again]      키 입력 창을 띄워 ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY 가운데 하나를 받아 .env 에 적는다
 //   secret-push <폴더>                  .env 의 AI 키를 이 폴더와 이어진 버셀 프로젝트의 비밀 값 칸에 넣는다(배포는 하지 않는다)
 //   inquiry-open <폴더> on|off          상담 접수를 켜거나 끈다. 켜기는 잠금 점검을 통과한 뒤에만 된다
@@ -37,7 +37,7 @@
 //   check <폴더> ..., restore <폴더> ...  점검과 되돌리기. bh-check.mjs 가 맡는다
 // --dry 를 붙이면 밖으로 요청을 보내지 않고 파일도 고치지 않는다. 보낼 요청만 보여 준다.
 // 키와 비밀번호는 화면에 내지 않는다. .env 와 .env.local 은 이름만 확인한다.
-import { createHash, randomBytes, randomInt } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -1370,18 +1370,17 @@ async function signupOff(project) {
 // admin-user, admin-user-clean
 // ---------------------------------------------------------------------------
 
-function tempPassword() {
-  const lower = 'abcdefghijkmnpqrstuvwxyz'
-  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
-  const digit = '23456789'
-  const pick = (s) => s[randomInt(s.length)]
-  const out = [pick(lower), pick(upper), pick(digit)]
-  while (out.length < 20) out.push(pick(lower + upper + digit))
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1)
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out.join('')
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+/** 채팅에 내는 이메일은 앞 두 글자만 보여 준다. */
+const maskEmail = (e) => String(e ?? '').replace(/^(.{1,2})[^@]*/, '$1***')
+
+function passwordProblem(pw) {
+  if (typeof pw !== 'string' || pw.length < 8) return '비밀번호는 8자 이상으로 정해요.'
+  if (/\s/.test(pw)) return '비밀번호에는 빈칸을 넣을 수 없어요.'
+  if (!/[0-9]/.test(pw)) return '비밀번호에 숫자를 하나 이상 넣어요.'
+  if (!/[^0-9]/.test(pw)) return '비밀번호에 글자를 하나 이상 넣어요.'
+  if (Buffer.byteLength(pw) > 72) return '비밀번호가 너무 길어요. 조금 줄여 주세요.'
+  return null
 }
 
 async function findAuthUser(env, email) {
@@ -1395,58 +1394,103 @@ async function findAuthUser(env, email) {
   return null
 }
 
+/** 명단(admins)에 있는 계정들 */
+async function listedAdmins(env, admins) {
+  const rows = (await rest(env, 'GET', `/rest/v1/${admins}?select=user_id&limit=50`, { fake: [] })).data ?? []
+  const users = []
+  for (const r of rows) {
+    const u = (await rest(env, 'GET', `/auth/v1/admin/users/${r.user_id}`, { ok: [404] })).data
+    if (u?.email) users.push(u)
+  }
+  return users
+}
+
+/** 명단에 넣는다. 이미 있으면 그대로 둔다. 들어갔는지 다시 읽어 답한다. */
+async function putInAdmins(env, admins, id) {
+  const read = async () => (await rest(env, 'GET', `/rest/v1/${admins}?select=user_id&user_id=eq.${id}`, { fake: [{ user_id: id }] })).data ?? []
+  if (!(await read()).length) await rest(env, 'POST', `/rest/v1/${admins}?on_conflict=user_id`, { body: { user_id: id }, headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' } })
+  return (await read()).length > 0
+}
+
+/** 실제로 한 번 들어가 본다. '됨' 또는 '안 됨(…)' */
+async function tryLogin(env, email, password) {
+  const r = await rest(env, 'POST', '/auth/v1/token?grant_type=password', { key: 'publishable', body: { email, password }, ok: [400, 401, 403, 422, 429], fake: { access_token: '<token>' } })
+  return r.status === 200 && r.data?.access_token ? '됨' : `안 됨(${r.status})`
+}
+
+const ADMIN_PAGE = (token, { email, fixed }) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${fixed ? '비밀번호 정하기' : '관리자 계정 만들기'}</title><style>${WINDOW_CSS}</style></head><body><main>
+<h1>${fixed ? '비밀번호 새로 정하기' : '관리자 계정 만들기'}</h1>
+<p>${fixed ? `관리 화면의 아이디는 <b>${escapeHtml(email)}</b> 예요. 새 비밀번호를 정해 주세요.` : '관리 화면에 로그인할 때 쓸 이메일과 비밀번호를 정해 주세요.<br>이메일은 실제로 받는 주소로 적어요.'}<br>비밀번호는 8자 이상, 글자와 숫자를 섞어요. 다른 서비스와 다른 비밀번호로 정해요.<br>이 창에 넣은 비밀번호는 채팅에 나오지 않아요.</p>
+<form id="f">${fixed ? '' : `<label for="i">이메일</label><input id="i" type="email" value="${escapeHtml(email)}" autocomplete="username" spellcheck="false" required>`}<label for="a">비밀번호</label><input id="a" type="password" autocomplete="new-password" required>
+<label for="b">비밀번호 한 번 더</label><input id="b" type="password" autocomplete="new-password" required>
+<button id="go">${fixed ? '비밀번호 바꾸기' : '계정 만들기'}</button><div id="m" class="msg"></div></form>
+<script>
+const $=(id)=>document.getElementById(id),f=$('f'),m=$('m'),go=$('go');
+f.addEventListener('submit',async(e)=>{e.preventDefault();
+if($('a').value!==$('b').value){m.className='msg bad';m.textContent='두 비밀번호가 달라요.';return}
+go.disabled=true;m.className='msg';m.textContent='만드는 중이에요…';
+try{const r=await fetch('/${token}/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('i')?$('i').value:undefined,password:$('a').value})});const j=await r.json();
+m.textContent=j.message;if(j.ok){m.className='msg good';$('a').value='';$('b').value='';}else{m.className='msg bad';go.disabled=false}}
+catch(err){m.className='msg bad';m.textContent='연결이 끊겼어요. Claude 에게 알려 주세요.';go.disabled=false}});
+</script></main></body></html>`
+
 async function adminUser(project, rest_) {
-  const email = String(rest_[0] ?? '').trim().toLowerCase()
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('관리자 이메일을 주세요. 예: node bh.mjs admin-user . me@example.com')
+  const given = String(rest_[0] ?? '').trim().toLowerCase()
+  if (given && !EMAIL_RE.test(given)) fail('이메일 모양이 아니에요. 이메일은 빼고 실행해도 돼요. 입력 창에서 받아요. 예: node bh.mjs admin-user .')
   const env = needKeys(project, ...LOCAL_SUPABASE)
   const admins = tableName(project, 'admins')
   const reset = flags.has('--reset')
 
-  let user = await findAuthUser(env, email)
-  const existed = Boolean(user)
-  let password = null
-  if (!user) {
-    password = tempPassword()
-    remember({ password })
-    user = (await rest(env, 'POST', '/auth/v1/admin/users', { body: { email, password, email_confirm: true }, fake: { id: '<user-id>' } })).data
-    if (!user?.id) fail('계정을 만들었다는 답에 사용자 번호가 없어요. 수파베이스 화면 Authentication > Users 를 확인해 주세요.')
-    // 임시 비밀번호는 만든 즉시 적어 둔다. 뒤 단계가 실패해도 잃지 않는다.
-    writeEnvFile(project, '.env.local', { ADMIN_TEMP_PASSWORD: password })
-  } else if (reset) {
-    password = tempPassword()
-    remember({ password })
-    await rest(env, 'PUT', `/auth/v1/admin/users/${user.id}`, { body: { password, email_confirm: true } })
-    writeEnvFile(project, '.env.local', { ADMIN_TEMP_PASSWORD: password })
+  let user = null
+  if (given) user = await findAuthUser(env, given)
+  else {
+    const listed = await listedAdmins(env, admins)
+    if (reset && listed.length > 1) fail(`관리자 계정이 ${listed.length}개예요(${listed.map((u) => maskEmail(u.email)).join(', ')}). 어느 계정인지 이메일을 함께 적어 주세요. 예: admin-user <폴더> <이메일> --reset`)
+    user = listed[0] ?? null
   }
 
-  // 명단(admins)에 넣는다. 이미 있으면 그대로 둔다.
-  let inAdmins = false
-  let adminsProblem = ''
-  try {
-    const have = (await rest(env, 'GET', `/rest/v1/${admins}?select=user_id&user_id=eq.${user.id}`, { fake: [] })).data ?? []
-    if (!have.length) await rest(env, 'POST', `/rest/v1/${admins}?on_conflict=user_id`, { body: { user_id: user.id }, headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' } })
-    const after = (await rest(env, 'GET', `/rest/v1/${admins}?select=user_id&user_id=eq.${user.id}`, { fake: [{ user_id: user.id }] })).data ?? []
-    inAdmins = after.length > 0
-  } catch (e) {
-    adminsProblem = explain(e)
+  // 이미 있는 계정: 비밀번호는 두고 명단에 있는지만 본다
+  if (user && !reset) {
+    const inAdmins = await putInAdmins(env, admins, user.id)
+    log(`관리자 계정: 이미 있었어요 (${maskEmail(user.email)})`)
+    log(`명단(${admins})에 있음: ${inAdmins ? '예' : '아니요'}`)
+    log('비밀번호: 바꾸지 않았어요. 잊었으면 --reset 을 붙여 입력 창에서 새로 정해요.')
+    if (!inAdmins) fail('관리자 계정 준비가 끝나지 않았어요. 위 내용을 고친 뒤 같은 명령을 다시 실행해요.')
+    return markStep(project, 'admin.user')
   }
 
-  // 임시 비밀번호로 실제로 한 번 들어가 본다
-  const tryPassword = password ?? (keyState(env, 'ADMIN_TEMP_PASSWORD') === 'ok' ? env.ADMIN_TEMP_PASSWORD : null)
-  let login = '건너뜀(임시 비밀번호가 없어요. 내가 정한 비밀번호를 쓰고 있다면 그대로 두면 돼요)'
-  if (tryPassword) {
-    const r = await rest(env, 'POST', '/auth/v1/token?grant_type=password', { key: 'publishable', body: { email, password: tryPassword }, ok: [400, 401, 403, 422, 429], fake: { access_token: '<token>' } })
-    login = r.status === 200 && r.data?.access_token ? '됨' : `안 됨(${r.status})`
-  }
-
-  log(`${DRY ? '[dry] ' : ''}관리자 계정: ${existed ? '이미 있었어요' : '새로 만들었어요'} (${email})`)
-  log(`명단(${admins})에 있음: ${inAdmins ? '예' : '아니요'}`)
-  if (adminsProblem) log(`⚠️ 명단에 넣지 못했어요.\n${adminsProblem}`)
-  if (password) log('임시 비밀번호: .env.local 의 ADMIN_TEMP_PASSWORD 줄에 적었어요(화면에는 내지 않아요). 로그인해서 비밀번호를 바꾼 뒤 admin-user-clean 으로 지워요.')
-  else if (existed) log('비밀번호: 바꾸지 않았어요. 새 임시 비밀번호가 필요하면 --reset 을 붙여요.')
-  log(`로그인 확인: ${login}`)
-  if (!inAdmins || /^안 됨/.test(login)) fail('관리자 계정 준비가 끝나지 않았어요. 위 내용을 고친 뒤 같은 명령을 다시 실행해요.')
-  markStep(project, 'admin.user')
+  const fixed = Boolean(user)
+  if (DRY) return log(`[dry] 127.0.0.1 의 빈 포트에 입력 창을 열고 ${fixed ? '새 비밀번호' : '이메일과 비밀번호'}를 받아 ${fixed ? '바꿔요' : '관리자 계정을 만들고 명단에 넣어요'}.`)
+  await askInWindow({
+    title: fixed ? '비밀번호 입력 창' : '관리자 계정 입력 창',
+    command: 'admin-user',
+    page: (token) => ADMIN_PAGE(token, { email: fixed ? user.email : given, fixed }),
+    failText: "계정을 준비하지 못했어요. 채팅에 '입력 창 오류를 봐 줘'라고 보내 주세요.",
+    handle: async (body) => {
+      const email = fixed ? user.email : String(body.email ?? '').trim().toLowerCase()
+      const password = body.password
+      if (!EMAIL_RE.test(email)) return { ok: false, message: '이메일을 다시 봐 주세요. 예: me@example.com' }
+      const problem = passwordProblem(password)
+      if (problem) return { ok: false, message: problem }
+      secretValues.add(password)
+      const had = fixed ? user : await findAuthUser(env, email)
+      let id = had?.id
+      if (id) await rest(env, 'PUT', `/auth/v1/admin/users/${id}`, { body: { password, email_confirm: true } })
+      else id = (await rest(env, 'POST', '/auth/v1/admin/users', { body: { email, password, email_confirm: true } })).data?.id
+      if (!id) throw new Error('계정을 만들었다는 답에 사용자 번호가 없어요. 수파베이스 화면 Authentication > Users 를 확인해 주세요.')
+      const inAdmins = await putInAdmins(env, admins, id)
+      const login = await tryLogin(env, email, password)
+      // 전에 쓰던 임시 비밀번호 줄이 남아 있으면 지운다
+      if ('ADMIN_TEMP_PASSWORD' in readEnvFile(project, '.env.local')) writeEnvFile(project, '.env.local', { ADMIN_TEMP_PASSWORD: null })
+      log(`관리자 계정: ${had ? '비밀번호를 새로 정했어요' : '새로 만들었어요'} (${maskEmail(email)}). 비밀번호는 어디에도 적지 않았어요.`)
+      log(`명단(${admins})에 있음: ${inAdmins ? '예' : '아니요'}`)
+      log(`로그인 확인: ${login}`)
+      if (!inAdmins || login !== '됨') return { ok: false, done: true, message: '계정은 만들었는데 아직 로그인이 되지 않아요. 이 창을 닫고 Claude 로 돌아가요.' }
+      markStep(project, 'admin.user')
+      return { ok: true, message: `다 됐어요. ${email} 로 로그인할 수 있어요. 이 창을 닫고 Claude 로 돌아가요.` }
+    },
+  })
 }
 
 function adminUserClean(project) {
@@ -1457,7 +1501,7 @@ function adminUserClean(project) {
 }
 
 // ---------------------------------------------------------------------------
-// secret: 키 입력 창
+// 입력 창(askInWindow)과 secret: 키 입력 창
 // ---------------------------------------------------------------------------
 
 /** 모양만 본다: 빈칸이 없고 20자 이상. 앞머리(sk-ant- 같은 것)로 거르지 않는다. 맞는 키인지는 실제 요청으로 확인한다. */
@@ -1503,15 +1547,16 @@ async function liveCheck(name, key) {
   return { ok: true, lines: [`그림 모델: ${has ? '있음' : '없음'}`] }
 }
 
-const KEY_PAGE = (token, kind) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>키 입력 창</title><style>
-body{font-family:system-ui,'Malgun Gothic',sans-serif;background:#f4f7fb;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}
+// 입력 창의 모양. 키 입력 창과 관리자 계정 입력 창이 함께 쓴다.
+const WINDOW_CSS = `body{font-family:system-ui,'Malgun Gothic',sans-serif;background:#f4f7fb;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}
 main{background:#fff;border-radius:16px;box-shadow:0 4px 24px #0001;padding:32px;width:min(440px,90vw)}
 h1{font-size:20px;margin:0 0 8px;color:#0b4f8a}p{color:#444;line-height:1.6;margin:0 0 16px}label{display:block;font-weight:600;margin:12px 0 6px}
 input{width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:1px solid #ccd;border-radius:8px}
 button{margin-top:20px;width:100%;font-size:16px;padding:12px;border:0;border-radius:8px;background:#0b6bcb;color:#fff;font-weight:700;cursor:pointer}
-button:disabled{background:#99b}.msg{margin-top:14px;font-weight:600;line-height:1.5}.bad{color:#c62828}.good{color:#1b7f3b}
-</style></head><body><main>
+button:disabled{background:#99b}.msg{margin-top:14px;font-weight:600;line-height:1.5}.bad{color:#c62828}.good{color:#1b7f3b}`
+
+const KEY_PAGE = (token, kind) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>키 입력 창</title><style>${WINDOW_CSS}</style></head><body><main>
 <h1>${kind.label} 넣기</h1>
 <p>${kind.label}를 아래 칸에 붙여 넣어 주세요.${kind.prefix ? ` 보통 ${kind.prefix} 로 시작해요.` : ''}<br>이 창에 넣은 키는 채팅에 나오지 않아요. 내 컴퓨터의 .env 파일에만 저장돼요.</p>
 <form id="f"><label for="a">키</label><input id="a" type="password" autocomplete="off" spellcheck="false" required>
@@ -1552,6 +1597,68 @@ function listenLocal(server) {
   })
 }
 
+const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+/**
+ * 이 컴퓨터에서만 열리는 입력 창을 띄우고, 다 받으면 명령을 끝낸다.
+ * handle(body) 은 { ok, message } 를 돌려준다. ok 가 아니면 창을 열어 둔다(done 을 붙이면 닫고 실패로 끝낸다).
+ */
+async function askInWindow({ title, command, page, handle, failText }) {
+  const token = randomBytes(16).toString('hex')
+  let finished = false
+  let busy = false
+  const server = createServer((req, res) => {
+    const send = (code, type, body) => {
+      res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' })
+      res.end(body)
+    }
+    const host = String(req.headers.host ?? '')
+    if (!/^(127\.0\.0\.1|localhost):\d+$/.test(host)) return send(403, 'text/plain; charset=utf-8', '이 컴퓨터에서만 열 수 있어요.')
+    if (req.method === 'GET' && req.url === `/${token}`) return send(200, 'text/html; charset=utf-8', page(token))
+    if (req.method === 'POST' && req.url === `/${token}/submit`) {
+      let raw = ''
+      req.on('data', (c) => {
+        raw += c
+        if (raw.length > 10000) req.destroy()
+      })
+      req.on('end', async () => {
+        const reply = (ok, message) => send(200, 'application/json; charset=utf-8', JSON.stringify({ ok, message }))
+        if (finished) return reply(false, '이미 저장했어요. 이 창을 닫아 주세요.')
+        if (busy) return reply(false, '앞에 넣은 것을 확인하는 중이에요. 잠깐 뒤에 다시 눌러 주세요.')
+        let body
+        try {
+          body = JSON.parse(raw) ?? {}
+        } catch {
+          return reply(false, '요청을 읽지 못했어요.')
+        }
+        busy = true
+        try {
+          const r = await handle(body)
+          finished = r.ok || Boolean(r.done)
+          reply(r.ok, r.message)
+          if (finished) setTimeout(() => process.exit(r.ok ? 0 : 1), 300)
+        } catch (e) {
+          console.error(`⚠️ ${explain(e)}`)
+          reply(false, failText)
+        } finally {
+          busy = false
+        }
+      })
+      return
+    }
+    send(404, 'text/plain; charset=utf-8', '없는 주소예요.')
+  })
+  const port = await listenLocal(server)
+  const url = `http://127.0.0.1:${port}/${token}`
+  log(`${title}을 열었어요. 브라우저에 창이 뜨지 않으면 이 주소를 직접 여세요: ${url}`)
+  log('입력을 기다려요(15분까지).')
+  openBrowser(url)
+  setTimeout(() => {
+    if (!finished) fail(`15분 동안 입력을 받지 못해 창을 닫았어요. ${command} 명령을 다시 실행하면 새 창이 떠요.`)
+  }, Number(process.env.BH_SECRET_WAIT_MS) || 15 * 60 * 1000)
+  await new Promise(() => {})
+}
+
 async function secret(project, rest_) {
   const name = String(rest_[0] ?? '').toUpperCase()
   const kind = SECRET_KINDS[name]
@@ -1573,69 +1680,27 @@ async function secret(project, rest_) {
     log(`.env 에 있는 ${name} 이 통하지 않아요. 새 키를 받을게요. (${r.reason})`)
   }
 
-  const token = randomBytes(16).toString('hex')
-  let finished = false
-  let busy = false
-  const server = createServer((req, res) => {
-    const send = (code, type, body) => {
-      res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' })
-      res.end(body)
-    }
-    const host = String(req.headers.host ?? '')
-    if (!/^(127\.0\.0\.1|localhost):\d+$/.test(host)) return send(403, 'text/plain; charset=utf-8', '이 컴퓨터에서만 열 수 있어요.')
-    if (req.method === 'GET' && req.url === `/${token}`) return send(200, 'text/html; charset=utf-8', KEY_PAGE(token, kind))
-    if (req.method === 'POST' && req.url === `/${token}/submit`) {
-      let raw = ''
-      req.on('data', (c) => {
-        raw += c
-        if (raw.length > 10000) req.destroy()
-      })
-      req.on('end', async () => {
-        const reply = (ok, message) => send(200, 'application/json; charset=utf-8', JSON.stringify({ ok, message }))
-        if (finished) return reply(false, '이미 저장했어요. 이 창을 닫아 주세요.')
-        if (busy) return reply(false, '앞에 넣은 키를 확인하는 중이에요. 잠깐 뒤에 다시 눌러 주세요.')
-        let key
-        try {
-          key = String(JSON.parse(raw).key ?? '').trim()
-        } catch {
-          return reply(false, '요청을 읽지 못했어요.')
-        }
-        const problem = keyShapeProblem(key)
-        if (problem) return reply(false, problem)
-        busy = true
-        try {
-          const r = await liveCheck(name, key)
-          if (!r.ok) {
-            const hint = name === 'OPENAI_API_KEY' && key.startsWith('sk-ant-') ? ' 붙여 넣은 것은 Claude API 키처럼 보여요. OpenAI 키를 넣어 주세요.' : key.startsWith(kind.prefix) ? '' : ` ${kind.label}는 보통 ${kind.prefix} 로 시작해요. 다른 곳의 키를 붙여 넣지 않았는지도 봐 주세요.`
-            log(`⚠️ 키가 확인되지 않았어요. ${r.reason} (입력 창은 열려 있어요. 다시 넣으면 돼요)`)
-            return reply(false, `${r.reason}${hint}`)
-          }
-          writeEnvFile(project, '.env', { [name]: key }, '# 계정 키와 요금이 드는 키. 깃허브에 올라가지 않아요.')
-          finished = true
-          reply(true, '저장했어요. 이 창을 닫고 Claude 로 돌아가세요.')
-          log(`✅ ${name} 저장함`)
-          for (const l of r.lines) log(l)
-          setTimeout(() => process.exit(0), 300)
-        } catch (e) {
-          console.error(`⚠️ ${scrub(e.message)}`)
-          reply(false, '키를 확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.')
-        } finally {
-          busy = false
-        }
-      })
-      return
-    }
-    send(404, 'text/plain; charset=utf-8', '없는 주소예요.')
+  await askInWindow({
+    title: '키 입력 창',
+    command: 'secret',
+    page: (token) => KEY_PAGE(token, kind),
+    failText: '키를 확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.',
+    handle: async (body) => {
+      const key = String(body.key ?? '').trim()
+      const problem = keyShapeProblem(key)
+      if (problem) return { ok: false, message: problem }
+      const r = await liveCheck(name, key)
+      if (!r.ok) {
+        const hint = name === 'OPENAI_API_KEY' && key.startsWith('sk-ant-') ? ' 붙여 넣은 것은 Claude API 키처럼 보여요. OpenAI 키를 넣어 주세요.' : key.startsWith(kind.prefix) ? '' : ` ${kind.label}는 보통 ${kind.prefix} 로 시작해요. 다른 곳의 키를 붙여 넣지 않았는지도 봐 주세요.`
+        log(`⚠️ 키가 확인되지 않았어요. ${r.reason} (입력 창은 열려 있어요. 다시 넣으면 돼요)`)
+        return { ok: false, message: `${r.reason}${hint}` }
+      }
+      writeEnvFile(project, '.env', { [name]: key }, '# 계정 키와 요금이 드는 키. 깃허브에 올라가지 않아요.')
+      log(`✅ ${name} 저장함`)
+      for (const l of r.lines) log(l)
+      return { ok: true, message: '저장했어요. 이 창을 닫고 Claude 로 돌아가세요.' }
+    },
   })
-  const port = await listenLocal(server)
-  const url = `http://127.0.0.1:${port}/${token}`
-  log(`키 입력 창을 열었어요. 브라우저에 창이 뜨지 않으면 이 주소를 직접 여세요: ${url}`)
-  log('입력을 기다려요(15분까지).')
-  openBrowser(url)
-  setTimeout(() => {
-    if (!finished) fail('15분 동안 키를 받지 못해 창을 닫았어요. secret 명령을 다시 실행하면 새 창이 떠요.')
-  }, Number(process.env.BH_SECRET_WAIT_MS) || 15 * 60 * 1000)
-  await new Promise(() => {})
 }
 
 // ---------------------------------------------------------------------------

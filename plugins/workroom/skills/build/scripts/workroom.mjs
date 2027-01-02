@@ -7,7 +7,7 @@
 //   supabase <폴더> [--reuse]    수파베이스 프로젝트 workroom 을 서울 지역에 만들고 .env.local 에 주소와 공개 키를 적는다
 //   sql <폴더>                   supabase/migrations 의 SQL 가운데 아직 넣지 않은 것을 넣고, 기록 표의 잠금을 확인한다
 //   signup-off <폴더>            새 가입을 끈다
-//   owner <폴더> [--reset]       비밀번호 입력 창을 띄워 내 계정 owner 를 만든다. --reset 은 잊은 비밀번호를 새로 정한다
+//   owner <폴더> [--reset]       아이디와 비밀번호를 정하는 입력 창을 띄워 내 계정을 만든다. --reset 은 잊은 비밀번호를 새로 정한다
 //   add <폴더> <메뉴> 칸=값 …    기록 한 줄을 '아직 확인하지 않음'으로 넣는다(클로드가 말로 받은 것을 넣는 길)
 //   list <폴더> [메뉴] [--unconfirmed]   기록을 최근 것부터 30줄까지 보여 준다
 //   github <폴더>                깃허브 비공개 저장소 workroom 을 만들고 저장(커밋)해서 올린다(.env 는 올리지 않는다)
@@ -41,9 +41,13 @@ const [cmd, projectArg, ...rest] = argv.filter((a) => !a.startsWith('--'))
 const SKILL = 'workroom'
 const NAME = 'workroom' // 수파베이스 프로젝트와 깃허브 저장소의 이름
 const REGION = 'ap-northeast-2' // 서울
-const OWNER_ID = 'owner'
+const DEFAULT_ID = 'owner' // 입력 창의 아이디 칸에 미리 적어 두는 값
 const LOGIN_DOMAIN = 'workroom.test' // src/domain/loginId.ts 와 같다
-const OWNER_EMAIL = `${OWNER_ID}@${LOGIN_DOMAIN}`
+const toEmail = (id) => `${id}@${LOGIN_DOMAIN}`
+const toId = (email) => String(email ?? '').toLowerCase().replace(`@${LOGIN_DOMAIN}`, '')
+// 이 프로그램의 계정은 하나다. 아이디는 사람마다 달라서 이름이 아니라 '이 도구가 만든 첫 계정'으로 찾는다.
+// 아이디가 owner 로 정해져 있던 때에 만든 프로그램은 그 계정을 먼저 본다. 텔레그램 스킬의 telegram_bot.sql 과 같은 규칙이다.
+const OWNER_FROM = `from auth.users where lower(email) like '%@${LOGIN_DOMAIN}' order by (lower(email) = '${toEmail(DEFAULT_ID)}') desc, created_at, id limit 1`
 const MAP_FILE = '내-일-AI-지도.md'
 const CONFIG_PATH = 'src/workroom.config.json'
 
@@ -335,6 +339,15 @@ async function authConfig(env, ref, site) {
 
 
 
+/** 입력 창에 넣은 아이디를 다듬는다. { id } 또는 { problem } */
+function checkId(input) {
+  const id = String(input ?? '').trim().toLowerCase()
+  if (!id) return { problem: '아이디를 넣어 주세요.' }
+  if (id.includes('@')) return { problem: '이메일 말고 짧은 아이디로 정해요. 예: kim01' }
+  if (!/^[a-z0-9]{3,20}$/.test(id)) return { problem: '아이디는 영어와 숫자로 3~20자예요. 한글, 빈칸, 기호는 넣을 수 없어요.' }
+  return { id }
+}
+
 // src/domain/password.ts 와 같은 규칙
 function passwordProblem(pw) {
   if (typeof pw !== 'string' || pw.length < 8) return '비밀번호는 8자 이상으로 정해요.'
@@ -345,8 +358,9 @@ function passwordProblem(pw) {
   return null
 }
 
-const PAGE = (token) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>비밀번호 정하기</title><style>
+/** have 는 이미 있는 계정의 아이디. 있으면 비밀번호만 새로 정한다. */
+const PAGE = (token, have) => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${have ? '비밀번호 정하기' : '내 계정 만들기'}</title><style>
 body{font-family:system-ui,'Malgun Gothic',sans-serif;background:#f4f7fb;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}
 main{background:#fff;border-radius:16px;box-shadow:0 4px 24px #0001;padding:32px;width:min(420px,90vw)}
 h1{font-size:20px;margin:0 0 8px;color:#0b4f8a}p{color:#444;line-height:1.6;margin:0 0 16px}label{display:block;font-weight:600;margin:12px 0 6px}
@@ -354,18 +368,18 @@ input{width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:1px so
 button{margin-top:20px;width:100%;font-size:16px;padding:12px;border:0;border-radius:8px;background:#0b6bcb;color:#fff;font-weight:700;cursor:pointer}
 button:disabled{background:#99b}.msg{margin-top:14px;font-weight:600}.bad{color:#c62828}.good{color:#1b7f3b}
 </style></head><body><main>
-<h1>${RESET ? '비밀번호 새로 정하기' : '내 계정 만들기'}</h1>
-<p>아이디는 <b>${OWNER_ID}</b> 예요. 비밀번호를 정해 주세요.<br>8자 이상, 글자와 숫자를 섞어요. 다른 서비스와 다른 비밀번호로 정해요.<br>이 창에 넣은 비밀번호는 채팅에 나오지 않아요.</p>
-<form id="f"><label for="a">비밀번호</label><input id="a" type="password" autocomplete="new-password" required>
+<h1>${have ? '비밀번호 새로 정하기' : '내 계정 만들기'}</h1>
+<p>${have ? `내 아이디는 <b>${have}</b> 예요. 새 비밀번호를 정해 주세요.` : '로그인할 때 쓸 아이디와 비밀번호를 정해 주세요.<br>아이디는 영어와 숫자로 3~20자예요.'}<br>비밀번호는 8자 이상, 글자와 숫자를 섞어요. 다른 서비스와 다른 비밀번호로 정해요.<br>이 창에 넣은 비밀번호는 채팅에 나오지 않아요.</p>
+<form id="f">${have ? '' : `<label for="i">아이디</label><input id="i" value="${DEFAULT_ID}" maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" required>`}<label for="a">비밀번호</label><input id="a" type="password" autocomplete="new-password" required>
 <label for="b">비밀번호 한 번 더</label><input id="b" type="password" autocomplete="new-password" required>
-<button id="go">${RESET ? '비밀번호 바꾸기' : '계정 만들기'}</button><div id="m" class="msg"></div></form>
+<button id="go">${have ? '비밀번호 바꾸기' : '계정 만들기'}</button><div id="m" class="msg"></div></form>
 <script>
-const f=document.getElementById('f'),m=document.getElementById('m'),go=document.getElementById('go');
+const f=document.getElementById('f'),m=document.getElementById('m'),go=document.getElementById('go'),i=document.getElementById('i');
 f.addEventListener('submit',async(e)=>{e.preventDefault();const a=document.getElementById('a').value,b=document.getElementById('b').value;
 if(a!==b){m.className='msg bad';m.textContent='두 비밀번호가 달라요.';return}
 go.disabled=true;m.className='msg';m.textContent='만드는 중이에요…';
-try{const r=await fetch('/${token}/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:a})});const j=await r.json();
-if(j.ok){m.className='msg good';m.textContent=j.message;f.querySelectorAll('input').forEach(i=>i.value='');}else{m.className='msg bad';m.textContent=j.message;go.disabled=false}}
+try{const r=await fetch('/${token}/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:i?i.value:undefined,password:a})});const j=await r.json();
+if(j.ok){m.className='msg good';m.textContent=j.message;f.querySelectorAll('input[type=password]').forEach(x=>x.value='');}else{m.className='msg bad';m.textContent=j.message;go.disabled=false}}
 catch(err){m.className='msg bad';m.textContent='연결이 끊겼어요. 클로드 코드에 알려 주세요.';go.disabled=false}});
 </script></main></body></html>`
 
@@ -384,11 +398,18 @@ function openBrowser(url) {
 
 async function owner() {
   const { env, ref } = connectSupabase()
-  const [have] = await sql(env, ref, `select count(*)::int as n from auth.users where lower(email) = ${q(OWNER_EMAIL)}`, [{ n: 0 }])
-  if (have?.n > 0 && !RESET) {
-    console.log('✅ 내 계정 owner 가 이미 있어요. 새로 만들지 않았어요. 비밀번호를 잊었으면 owner 명령에 --reset 을 붙여 새로 정해요.')
+  const [row] = await sql(env, ref, `select email ${OWNER_FROM}`, [])
+  let have = row?.email ? toId(row.email) : null
+  if (have && !RESET) {
+    console.log(`✅ 내 계정이 이미 있어요. 아이디 ${have}. 새로 만들지 않았어요. 비밀번호를 잊었으면 owner 명령에 --reset 을 붙여 새로 정해요.`)
     return
   }
+  const changing = Boolean(have)
+  if (DRY) {
+    console.log(`[dry] 127.0.0.1 의 빈 포트에 입력 창을 열고 ${changing ? '새 비밀번호' : '아이디와 비밀번호'}를 받아 ${changing ? '바꿔요' : '내 계정을 만들어요'}.`)
+    return
+  }
+  let busy = false
   const token = randomBytes(12).toString('hex')
   let finished = false
   const server = createServer((req, res) => {
@@ -396,7 +417,7 @@ async function owner() {
       res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' })
       res.end(body)
     }
-    if (req.method === 'GET' && req.url === `/${token}`) return send(200, 'text/html; charset=utf-8', PAGE(token))
+    if (req.method === 'GET' && req.url === `/${token}`) return send(200, 'text/html; charset=utf-8', PAGE(token, changing ? have : null))
     if (req.method === 'POST' && req.url === `/${token}/submit`) {
       let raw = ''
       req.on('data', (c) => {
@@ -406,24 +427,32 @@ async function owner() {
       req.on('end', async () => {
         const reply = (ok, message) => send(200, 'application/json; charset=utf-8', JSON.stringify({ ok, message }))
         if (finished) return reply(false, '이미 만들었어요. 이 창을 닫아 주세요.')
-        let pw
+        if (busy) return reply(false, '앞에 넣은 것으로 만드는 중이에요. 잠깐 뒤에 다시 눌러 주세요.')
+        let pw, typed
         try {
-          pw = JSON.parse(raw).password
+          ;({ password: pw, id: typed } = JSON.parse(raw))
         } catch {
           return reply(false, '요청을 읽지 못했어요.')
         }
-        const problem = passwordProblem(pw)
+        const named = changing ? { id: have } : checkId(typed)
+        const problem = named.problem ?? passwordProblem(pw)
         if (problem) return reply(false, problem)
+        const id = named.id
+        // 계정은 만들었는데 그 뒤가 실패해 다시 누른 때. 다른 아이디로 계정이 하나 더 생기지 않게 막는다.
+        if (have && id !== have) return reply(false, `아이디 ${have} 로 계정이 이미 만들어졌어요. 아이디 칸을 ${have} 로 두고 다시 눌러 주세요.`)
+        busy = true
         try {
-          const status = await makeOwner(env, ref, pw)
+          const status = await makeOwner(env, ref, id, pw, () => (have = id))
           finished = true
-          reply(true, `다 됐어요. 아이디 ${OWNER_ID} 로 로그인할 수 있어요. 이 창을 닫고 클로드 코드로 돌아가요.`)
-          console.log(`✅ ${RESET ? '비밀번호를 새로 정했어요' : '내 계정을 만들었어요'}. 아이디 ${OWNER_ID}, 로그인 확인: ${status === 'ok' ? '됨' : `안 됨(${status})`}. 비밀번호는 어디에도 적지 않았어요.`)
+          reply(true, `다 됐어요. 아이디 ${id} 로 로그인할 수 있어요. 이 창을 닫고 클로드 코드로 돌아가요.`)
+          console.log(`✅ ${changing ? '비밀번호를 새로 정했어요' : '내 계정을 만들었어요'}. 아이디 ${id}, 로그인 확인: ${status === 'ok' ? '됨' : `안 됨(${status})`}. 비밀번호는 어디에도 적지 않았어요.`)
           setTimeout(() => process.exit(status === 'ok' ? 0 : 1), 300)
         } catch (e) {
           console.error(`❌ 계정을 만들지 못했어요.\n${e.message}`)
-          reply(false, '계정을 만들지 못했어요. 클로드 코드 화면의 오류를 봐 주세요.')
+          reply(false, "계정을 만들지 못했어요. 채팅에 '입력 창 오류를 봐 줘'라고 보내 주세요.")
           if (/이미 있어요/.test(e.message)) setTimeout(() => process.exit(1), 300)
+        } finally {
+          busy = false
         }
       })
       return
@@ -432,12 +461,12 @@ async function owner() {
   })
   server.listen(0, '127.0.0.1', () => {
     const url = `http://127.0.0.1:${server.address().port}/${token}`
-    console.log(`비밀번호 입력 창을 열었어요. 브라우저에 창이 뜨지 않으면 이 주소를 직접 여세요: ${url}`)
+    console.log(`${changing ? '비밀번호' : '아이디와 비밀번호'} 입력 창을 열었어요. 브라우저에 창이 뜨지 않으면 이 주소를 직접 여세요: ${url}`)
     console.log('입력을 기다려요(15분까지).')
     openBrowser(url)
   })
   setTimeout(() => {
-    if (!finished) fail('15분 동안 비밀번호를 받지 못해 창을 닫았어요. owner 명령을 다시 실행하면 새 창이 떠요.')
+    if (!finished) fail('15분 동안 입력을 받지 못해 창을 닫았어요. owner 명령을 다시 실행하면 새 창이 떠요.')
   }, 15 * 60 * 1000).unref?.()
   await new Promise(() => {})
 }
@@ -944,21 +973,24 @@ async function signupOff() {
   console.log('✅ 새 가입을 껐어요. 이 프로그램에는 내 계정 하나만 있어요.')
 }
 
-async function makeOwner(env, ref, password) {
+/** made 는 계정이 생긴 것을 확인한 바로 그때 부른다. */
+async function makeOwner(env, ref, id, password, made) {
+  const email = toEmail(id)
   const keys = await projectKeys(env, ref)
   const base = projectBase(ref)
   const adminHeaders = { apikey: keys.secret, Authorization: `Bearer ${keys.secret}` }
   try {
-    await http('수파베이스 로그인', 'POST', `${base}/auth/v1/admin/users`, { headers: adminHeaders, body: { email: OWNER_EMAIL, password, email_confirm: true }, fake: { id: '<user-id>' } })
+    await http('수파베이스 로그인', 'POST', `${base}/auth/v1/admin/users`, { headers: adminHeaders, body: { email, password, email_confirm: true }, fake: { id: '<user-id>' } })
   } catch (e) {
     if (!/already|registered|exists/i.test(e.message)) throw e
     // 이미 있는 계정이면(--reset) 비밀번호만 새로 정한다
-    const [found] = await sql(env, ref, `select id from auth.users where lower(email) = ${q(OWNER_EMAIL)}`)
+    const [found] = await sql(env, ref, `select id from auth.users where lower(email) = ${q(email)}`)
     if (!found?.id) throw e
     await http('수파베이스 로그인', 'PUT', `${base}/auth/v1/admin/users/${found.id}`, { headers: adminHeaders, body: { password, email_confirm: true } })
   }
+  made()
   // 만든 아이디와 비밀번호로 실제로 들어가서 기록 표를 읽어 본다
-  const { data: session } = await http('수파베이스 로그인', 'POST', `${base}/auth/v1/token?grant_type=password`, { headers: { apikey: keys.publishable }, body: { email: OWNER_EMAIL, password }, fake: { access_token: '<token>' } })
+  const { data: session } = await http('수파베이스 로그인', 'POST', `${base}/auth/v1/token?grant_type=password`, { headers: { apikey: keys.publishable }, body: { email, password }, fake: { access_token: '<token>' } })
   const read = await http('수파베이스 화면 API', 'GET', `${base}/rest/v1/records?select=id&limit=1`, { headers: { apikey: keys.publishable, Authorization: `Bearer ${session.access_token}` }, ok: [400, 401, 403, 404], fake: [] })
   return read.status === 200 ? 'ok' : `기록 표를 읽지 못함 ${read.status}`
 }
@@ -1035,8 +1067,8 @@ async function add() {
   if (missing.length) fail(`꼭 넣어야 하는 칸이 빠졌어요: ${missing.map((c) => c.label).join(', ')}. 지어내지 말고 사용자에게 물어봐 주세요.`)
   if (!Object.keys(data).length) fail('넣을 값이 없어요.')
   const { env, ref } = connectSupabase()
-  const rows = await recordsSql(env, ref, `insert into public.records (owner, menu, data, confirmed, source) select u.id, ${q(menu.key)}, ${q(JSON.stringify(data))}::jsonb, false, 'claude' from auth.users u where lower(u.email) = ${q(OWNER_EMAIL)} returning id`, [{ id: '<id>' }])
-  if (!rows.length) fail('계정 owner 가 없어요. owner 명령으로 먼저 계정을 만들어 주세요.')
+  const rows = await recordsSql(env, ref, `insert into public.records (owner, menu, data, confirmed, source) select u.id, ${q(menu.key)}, ${q(JSON.stringify(data))}::jsonb, false, 'claude' from (select id ${OWNER_FROM}) u returning id`, [{ id: '<id>' }])
+  if (!rows.length) fail('내 계정이 없어요. owner 명령으로 먼저 계정을 만들어 주세요.')
   console.log(`✅ '${menu.label}'에 넣었어요: ${describe(menu, data)}`)
   console.log("   '아직 확인하지 않음'으로 들어갔어요. 프로그램에서 읽어 보고 [확인]을 눌러요.")
 }
@@ -1046,7 +1078,7 @@ async function list() {
   const menu = rest[0] ? findMenu(cfg, rest[0]) : null
   const only = argv.includes('--unconfirmed')
   const { env, ref } = connectSupabase()
-  const rows = await recordsSql(env, ref, `select menu, data, confirmed, source, created_at from public.records where owner = (select id from auth.users where lower(email) = ${q(OWNER_EMAIL)})${menu ? ` and menu = ${q(menu.key)}` : ''}${only ? ' and not confirmed' : ''} order by created_at desc limit 30`, [])
+  const rows = await recordsSql(env, ref, `select menu, data, confirmed, source, created_at from public.records where owner = (select id ${OWNER_FROM})${menu ? ` and menu = ${q(menu.key)}` : ''}${only ? ' and not confirmed' : ''} order by created_at desc limit 30`, [])
   const today = todayKst()
   console.log(`오늘(한국 시각): ${today} (${weekday(today)})`)
   if (!rows.length) return console.log(`${menu ? `'${menu.label}'에 ` : ''}${only ? '확인을 기다리는 ' : ''}기록이 없어요.`)
@@ -1100,8 +1132,8 @@ async function verify() {
     say(false, '새 가입', e.message)
   }
   try {
-    const [r] = await sql(env, ref, `select count(*)::int as n from auth.users where lower(email) = ${q(OWNER_EMAIL)}`, [{ n: 1 }])
-    say(r?.n === 1, '내 계정 owner 가 있어요.', 'owner 명령으로 계정을 만들어요.')
+    const [r] = await sql(env, ref, `select email ${OWNER_FROM}`, [{ email: toEmail('<아이디>') }])
+    say(Boolean(r?.email), r?.email ? `내 계정이 있어요. 아이디 ${toId(r.email)}.` : '내 계정이 없어요.', 'owner 명령으로 계정을 만들어요.')
   } catch (e) {
     say(false, '내 계정', e.message)
   }

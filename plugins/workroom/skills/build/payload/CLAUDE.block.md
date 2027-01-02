@@ -23,7 +23,9 @@
 
 `node tools/workroom.mjs list . [메뉴]` 로 최근 30줄을 본다. 확인을 기다리는 것만 보려면 `--unconfirmed` 를 붙인다.
 
-### 비밀번호를 잊었다고 하면
+### 아이디나 비밀번호를 잊었다고 하면
+
+아이디는 `node tools/workroom.mjs verify .` 의 `내 계정이 있어요` 줄에 나온다. 비밀번호는 아래처럼 새로 정하게 한다.
 
 `node tools/workroom.mjs owner . --reset` 을 `run_in_background` 로 실행하고, 출력의 `http://127.0.0.1:...` 주소를 알려 준다. 사용자가 그 창에 새 비밀번호를 직접 넣는다. 비밀번호를 채팅으로 받지 않는다.
 

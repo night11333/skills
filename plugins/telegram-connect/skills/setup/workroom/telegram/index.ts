@@ -445,7 +445,7 @@ Deno.serve(async (req: Request) => {
     const insert = async (menu: Menu, data: Record<string, unknown>, notes: string[], detail: string) => {
       const ir = await db('rpc/telegram_add_record', { method: 'POST', body: JSON.stringify({ p_menu: menu.key, p_data: data }) })
       const id = ir.ok ? await ir.json() : null
-      if (!id) return await answer('기록을 넣지 못했어요. 프로그램의 계정(owner)이 있는지 Claude 에게 확인해 달라고 해 주세요.', `add ${ir.status}`, false)
+      if (!id) return await answer('기록을 넣지 못했어요. 프로그램에 내 계정이 있는지 Claude 에게 확인해 달라고 해 주세요.', `add ${ir.status}`, false)
       const empty = emptyRequired(menu, data)
       const lines = [`'${menu.label}'에 넣었어요: ${describe(menu, data)}`, ...notes]
       if (empty.length) lines.push(`비어 있는 칸: ${empty.join(', ')}. 프로그램에서 채워 주세요.`)

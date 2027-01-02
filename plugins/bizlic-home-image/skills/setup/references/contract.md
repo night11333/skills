@@ -34,7 +34,7 @@
 | 파일 | 담는 것 | 깃허브 |
 |---|---|---|
 | `.env` | 계정 키(`GITHUB_TOKEN`, `VERCEL_TOKEN`, `SUPABASE_ACCESS_TOKEN`), 요금이 드는 키(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`), 카카오 값(`KAKAO_…`) | 올리지 않음 |
-| `.env.local` | 프로젝트 값(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`), 임시 값(`ADMIN_TEMP_PASSWORD`), 홈페이지 자동 글쓰기 전용 열쇠(`WRITER_CRON_SECRET`, 9장) | 올리지 않음 |
+| `.env.local` | 프로젝트 값(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SITE_URL`), 전에 쓰던 임시 비밀번호(`ADMIN_TEMP_PASSWORD`, 남아 있으면 지운다), 홈페이지 자동 글쓰기 전용 열쇠(`WRITER_CRON_SECRET`, 9장) | 올리지 않음 |
 | 버셀 환경 변수 | `.env.local` 의 프로젝트 값, `WRITER_CRON_SECRET`(있을 때), `.env` 의 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`. `bh.mjs vercel` 이 넣는다. 계정 키 세 개와 임시 값은 넣지 않는다 | |
 | `.bizlic-home/state.json` | 끝낸 단계, 고른 항목, 이름이 다른 것의 짝(`map`). 키와 고객 정보는 적지 않는다 | 올리지 않음 |
 | `.bizlic-home/backups/` | 글, 상담, 사이트 정보를 내려받은 파일 | 올리지 않음 |
